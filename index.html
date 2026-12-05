@@ -17690,7 +17690,7 @@
             lab.style.color = hit ? '#222' : '#888';
         }
         // Quick-pick buttons under "Select account" (matched by account name, per direction).
-        const ACCT_SHORTCUTS = { in: ['CUSTOMER', 'HM', 'LAVISH'], out: ['FOOD', 'HM', 'LAVISH'] };
+        const ACCT_SHORTCUTS = { in: ['CUSTOMER', 'HM', 'LAVISH'], out: ['FOOD', 'GHAR', 'HM', 'LAVISH'] };
         function _acctRenderShortcuts() {
             const box = document.getElementById('ledger-acct-shortcuts'); if (!box) return;
             const dir = _ledgerEntryType === 'in' ? 'in' : 'out';
