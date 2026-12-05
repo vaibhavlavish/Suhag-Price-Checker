@@ -5270,7 +5270,14 @@
             const ks = _tgGoneKeys(); if (!ks.length) return;
             if (!checkPin()) return;
             if (ks.length >= 20 && (prompt('Type DELETE to remove ' + ks.length + ' tags from the POS') || '').trim() !== 'DELETE') { showCustomAlert('Cancelled. Nothing was removed.'); return; }
+            // Shared decision: "Delete from here" used to forget the tags only in THIS device's safety copy, so the other devices
+            // (and old POS product records with the same barcode) kept them in stock. Now every removed tag is also recorded as an
+            // issued item in the cloud (jewelryData/config/issuedBarcodes), which every device reads: it leaves stock and the stock
+            // weight calc everywhere, and the red warning disappears on all devices after one confirmation.
+            _tgIssueRemoved(ks.map(no => (_tgKnown[no] && _tgKnown[no].tagNo) || no), 'Deleted in Tag Generator');
             _tgForget(ks);
+            try { invSyncCatalogueAvailability(); } catch (e) {}
+            try { if (typeof stockCalcMetal !== 'undefined' && stockCalcMetal && typeof renderStockCalc === 'function') renderStockCalc(); } catch (e) {}
             const m = document.getElementById('tg-gone-modal'); if (m) m.remove(); _tgGoneSig = '';
         }
         // Firebase keys cannot contain . # $ [ ] / or control characters. ONE such barcode makes the whole multi-path save fail,
@@ -5452,6 +5459,71 @@
                 let inPos = 0; for (const k in productData) { if (_tgIsTg(productData[k])) inPos++; }
                 _tgSay(live + ' live tags fetched. ' + inPos + ' scannable now' + (live > inPos ? ' (' + (live - inPos) + ' already exist as normal POS stock and were left as they are)' : '') + '.', '#2E7D32');
             } catch (e) { _tgSay(e.message || String(e), '#C62828'); showCustomAlert(_tgEsc(e.message || e), 'Fetch Tags'); }
+        }
+        // Record barcodes as issued in the cloud (jewelryData/config/issuedBarcodes, read by every device): they leave stock and the
+        // stock weight calc everywhere. Existing issue/sale records are never overwritten.
+        function _tgIssueRemoved(barcodes, note) {
+            try {
+                if (!window._issuedBarcodes) window._issuedBarcodes = {};
+                const _ts = Date.now(), _day = new Date().toISOString().slice(0, 10);
+                barcodes.forEach(b => {
+                    const bc = String(b == null ? '' : b).trim().toUpperCase();
+                    if (!bc || window._issuedBarcodes[bc]) return;
+                    window._issuedBarcodes[bc] = { reason: 'Other', note: note || 'Deleted in Tag Generator', date: _day, ts: _ts };
+                });
+                window.dbSafeUpdate({ 'jewelryData/config/issuedBarcodes': window._issuedBarcodes }).catch(e => console.error('[TG] remove (issue) save failed', e));
+            } catch (e) { console.error('[TG] remove (issue) failed', e); }
+        }
+        // POS stock entries that the Tag Generator no longer has live (deleted/archived there, or never in it) and that are not sold/issued.
+        // An empty or failed read is never treated as "everything is gone".
+        function _tgStaleKeys() {
+            if (!window._tgLoaded) return [];
+            const T = window._tgTags || {}, live = new Set();
+            for (const no in T) { const t = T[no]; if (t && t.status !== 'archived') live.add(String(t.tagNo || no).trim().toUpperCase()); }
+            if (!live.size) return [];
+            let sold; try { sold = getSoldBarcodesForStock(); } catch (e) { return []; }
+            const out = [];
+            for (const k in productData) { const u = String(k).trim().toUpperCase(); if (!live.has(u) && !sold.has(u)) out.push(k); }
+            return out.sort((a, c) => String(a).localeCompare(String(c), undefined, { numeric: true }));
+        }
+        // SYNC: (1) re-reads the tag generator and brings in any tag that is missing from POS stock (new tags also arrive by themselves,
+        // live), then (2) lists POS stock that the tag generator does not have and, after a warning + PIN, removes it from the POS stock.
+        async function tgSync() {
+            if (!_mmiAllowed()) return;
+            if (!window.dbGet || !window.firebaseDB) { showCustomAlert('Not connected to the cloud.'); return; }
+            try {
+                _tgSay('Syncing…');
+                const s = await window.dbGet(window.dbRef(window.firebaseDB, 'tagsoft/tags'));
+                const T0 = s.val() || {};
+                const missing = Object.keys(T0).filter(k => T0[k] && T0[k].status !== 'archived' && !productData[String(T0[k].tagNo || k).trim().toUpperCase()]).length;
+                window._tgTags = T0; window._tgLoaded = true; window._tgError = '';
+                _tgUpdateKnown(); _tgMerge(); _tgLiveRefresh(_tgChangedKeys()); _tgRefreshLabel(); _tgGoneSoon();
+                const live = _tgLiveKeys().length;
+                const base = '✓ Synced: ' + live + ' live tags in the tag generator' + (missing ? ', ' + missing + ' new tag' + (missing > 1 ? 's' : '') + ' added to POS stock' : ', nothing new to add') + '.';
+                const stale = _tgStaleKeys();
+                if (!stale.length) { _tgSay(base + ' Nothing to remove from POS.', '#2E7D32'); return; }
+                const total = Object.keys(productData).length;
+                if (stale.length > Math.max(50, Math.floor(total * 0.2))) {
+                    _tgSay(base + ' ' + stale.length + ' POS items are not in the tag generator, which is too many to remove automatically. Nothing was removed.', '#C62828');
+                    showCustomAlert('<b>' + stale.length + ' of ' + total + '</b> POS stock items are not in the Tag Generator. That is far more than expected, so nothing was removed. Check that the Tag Generator data is complete, then try again.', 'Sync stopped');
+                    return;
+                }
+                let gw = 0; stale.forEach(k => { const d = productData[k] || {}; gw += _tgNum(d.grossWeight); });
+                const rows = stale.slice(0, 25).map(k => { const d = productData[k] || {}; return '<div style="font-size:12px;">' + _tgEsc(k) + ' — ' + _tgEsc(d.stockName || d.itemName || '') + ' (' + _tgNum(d.netWeight).toFixed(3) + ' g)</div>'; }).join('')
+                    + (stale.length > 25 ? '<div style="font-size:12px; color:#888;">…and ' + (stale.length - 25) + ' more</div>' : '');
+                _tgSay(base + ' ' + stale.length + ' POS item' + (stale.length > 1 ? 's are' : ' is') + ' not in the tag generator.', '#C62828');
+                showCustomConfirm('<b style="color:#C62828;">⚠ ' + stale.length + ' tag' + (stale.length > 1 ? 's are' : ' is') + ' in POS stock but not in the Tag Generator (' + gw.toFixed(3) + ' g).</b><br><span style="font-size:12.5px;">Remove them from POS stock on all devices? Bills and sales history are not changed.</span><div style="max-height:160px; overflow:auto; margin-top:8px; text-align:left;">' + rows + '</div>', 'Remove from POS stock?', () => {
+                    if (!checkPin()) return;
+                    if (stale.length >= 20 && (prompt('Type DELETE to remove ' + stale.length + ' tags from POS stock') || '').trim() !== 'DELETE') { showCustomAlert('Cancelled. Nothing was removed.'); return; }
+                    if (!window._writeAllowed) { showCustomAlert('Read-only copy — open the official page to remove tags.'); return; }
+                    _tgIssueRemoved(stale, 'Not in Tag Generator (sync)');
+                    _tgForget(Object.keys(_tgKnown).filter(k => stale.some(x => String(x).trim().toUpperCase() === String(_tgKnown[k].tagNo || k).trim().toUpperCase())));
+                    try { invSyncCatalogueAvailability(); } catch (e) {}
+                    try { if (typeof stockCalcMetal !== 'undefined' && stockCalcMetal && typeof renderStockCalc === 'function') renderStockCalc(); } catch (e) {}
+                    try { const sv = document.getElementById('stock-view'); if (sv && sv.style.display !== 'none') renderStockView(); } catch (e) {}
+                    _tgSay('✓ ' + stale.length + ' tag' + (stale.length > 1 ? 's' : '') + ' removed from POS stock.', '#2E7D32');
+                });
+            } catch (e) { _tgSay(e.message || String(e), '#C62828'); showCustomAlert(_tgEsc(e.message || e), 'Sync'); }
         }
         // Delete = archive in the tag generator (number stays blocked). Only tags sold/issued in the POS before the chosen date are offered.
         function tgAdjustTags() {
@@ -24950,7 +25022,7 @@
                     <span>🖨️ Print Settings</span><span style="color:#bbb;">›</span>
                 </button>
                 <button id="inv-mmi-settings-btn" onclick="invOpenMmiModal()" style="width:100%; text-align:left; background:#fafafa; border:1.5px solid var(--border); border-radius:11px; padding:14px; font-size:14px; font-weight:700; color:var(--text); cursor:pointer; box-shadow:none; margin:0; display:flex; align-items:center; justify-content:space-between; display:none;">
-                    <span>🔗 MMI Link (Track B)</span><span style="color:#bbb;">›</span>
+                    <span>🏷️ Tag Generator Link (Track B)</span><span style="color:#bbb;">›</span>
                 </button>
                 <button id="inv-manage-a-btn" onclick="invOpenManageA()" style="width:100%; text-align:left; background:#fafafa; border:1.5px solid var(--border); border-radius:11px; padding:14px; font-size:14px; font-weight:700; color:var(--text); cursor:pointer; box-shadow:none; margin:0; display:none; align-items:center; justify-content:space-between;">
                     <span>🛠️ Manage Track A (Track B)</span><span style="color:#bbb;">›</span>
@@ -24988,25 +25060,13 @@
     <div id="inv-mmi-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:610; align-items:center; justify-content:center;">
         <div style="background:white; border-radius:18px; margin:16px; max-width:420px; width:100%; max-height:88vh; overflow-y:auto; padding:18px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <span style="font-size:16px; font-weight:800; color:var(--text); user-select:none;">🔗 MMI Link</span>
+                <span style="font-size:16px; font-weight:800; color:var(--text); user-select:none;">🏷️ Tag Generator Link</span>
                 <button onclick="document.getElementById('inv-mmi-modal').style.display='none'; document.getElementById('inv-settings-modal').style.display='flex';" style="background:#eee; border:none; border-radius:8px; padding:7px 12px; font-size:13px; font-weight:700; color:#555; cursor:pointer; box-shadow:none; width:auto; margin:0;">← Back</button>
             </div>
-        <div id="mmi-panel" style="background:#f3f8f3; border:1px solid #81C784; border-radius:10px; padding:12px; margin:0;">
-            <div style="font-weight:800; font-size:14px; margin-bottom:2px;">🔗 MMI link (main computer)</div>
-            <div id="mmi-folder-status" style="font-size:12px; color:#666; margin-bottom:8px;">Folder not connected yet</div>
-            <button onclick="mmiConnectFolder()" style="background:#fff; color:#333; border:1px solid #bbb; border-radius:8px; padding:9px; font-size:13px; font-weight:700; cursor:pointer; width:100%; margin:0 0 8px;">📁 Connect MTOOLS folder</button>
-            <button onclick="mmiFetchTags()" style="background:#2E7D32; color:#fff; border:none; border-radius:8px; padding:11px; font-size:14px; font-weight:800; cursor:pointer; width:100%; margin:0 0 8px;">🔄 Fetch Tags from MMI</button>
-            <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px; font-size:12.5px; color:#444;">
-                Remove tags sold/issued <b>before</b> <input type="date" id="mmi-before" style="padding:5px; margin:0;">
-            </div>
-            <button onclick="mmiAdjustTags()" style="background:#C62828; color:#fff; border:none; border-radius:8px; padding:11px; font-size:14px; font-weight:800; cursor:pointer; width:100%; margin:0;">🧹 Adjust Tags (remove sold/issued from MMI)</button>
-            <button id="mmi-manual-btn" onclick="mmiShowManualList()" style="background:#FFF8E1; color:#8D6E00; border:1px solid #F0C040; border-radius:8px; padding:10px; font-size:13.5px; font-weight:800; cursor:pointer; width:100%; margin:8px 0 0;">📋 Manual tags list (0)</button>
-            <div id="mmi-status" style="font-size:12.5px; margin-top:8px; min-height:16px;"></div>
-        </div>
-        <div id="tg-panel" style="background:#fdf6f0; border:1px solid #E0A878; border-radius:10px; padding:12px; margin:12px 0 0;">
+        <div id="tg-panel" style="background:#fdf6f0; border:1px solid #E0A878; border-radius:10px; padding:12px; margin:0;">
             <div style="font-weight:800; font-size:14px; margin-bottom:2px;">🏷️ Tag Generator link</div>
             <div id="tg-count-status" style="font-size:12px; color:#666; margin-bottom:8px;">Loading tags…</div>
-            <button onclick="tgFetchTags()" style="background:#2E7D32; color:#fff; border:none; border-radius:8px; padding:11px; font-size:14px; font-weight:800; cursor:pointer; width:100%; margin:0 0 8px;">🔄 Fetch Tags from Tag Generator</button>
+            <button onclick="tgSync()" style="background:#2E7D32; color:#fff; border:none; border-radius:8px; padding:11px; font-size:14px; font-weight:800; cursor:pointer; width:100%; margin:0 0 8px;">🔄 Sync</button>
             <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px; font-size:12.5px; color:#444;">
                 Remove tags sold/issued <b>before</b> <input type="date" id="tg-before" style="padding:5px; margin:0;">
             </div>
