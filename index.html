@@ -5596,6 +5596,7 @@
             printPhoneNumber = cloudData.printPhoneNumber ?? null;
             _ensureCustomFullPageBgCached();
             productData = cloudData.products || {};
+            _prodBaseline = _prodMakeBaseline(productData); // what the cloud holds, for changed-only saves (taken BEFORE the tag merge below)
             _tgMerge(); // tag-generator tags (memory only)
             productDataImportedAt = cloudData.productDataImportedAt || 0;
             // Per-item invoice settings (HSN override + custom print name), keyed
@@ -6094,6 +6095,62 @@
         // All writes go through these; they NEVER use set() on a whole array.
         // This means concurrent writes from two devices always merge per-record.
 
+        // ── CHANGED-ONLY STOCK SAVE (bandwidth) ─────────────────────────
+        // Before: every saveConfig() re-sent the WHOLE stock list (~1.2 MB) and Firebase pushed it to every other open device.
+        // Now: stock is compared item-by-item with what the cloud last held (_prodBaseline) and ONLY items that were added,
+        // changed or removed are written. A rate/tax/menu change therefore sends no stock at all.
+        // Safety rules: (1) the baseline is replaced by every cloud snapshot, and advanced only AFTER a write succeeds, so a
+        // failed write is simply retried next save; (2) if a save would delete ALL known stock it is refused (clearAllData and
+        // the Excel import have their own explicit paths); (3) a huge change (>1500 items, e.g. an Excel import) falls back to
+        // the old whole-list write, exactly as before.
+        var _prodBaseline = null; // { barcode: JSON string } = stock as last known in the cloud (tag-generator entries excluded)
+        const _PROD_DELTA_MAX = 1500;
+        function _prodMakeBaseline(products) {
+            const b = {};
+            const src = _tgStrip(products || {}) || {};
+            for (const k in src) { const v = src[k]; if (v === undefined || v === null) continue; b[k] = JSON.stringify(v); }
+            return b;
+        }
+        // Returns { upd: {firebasePath: value|null}, written: {key: jsonString|null}, whole: bool, skippedDeleteAll: bool }
+        function _prodBuildDelta() {
+            const cur = _fbSafeProducts(_tgStrip(productData)) || {};
+            const base = _prodBaseline;
+            const upd = {}, written = {};
+            let n = 0, skippedDeleteAll = false;
+            for (const k in cur) {
+                const v = cur[k];
+                if (v === undefined || v === null) continue;
+                const str = JSON.stringify(v);
+                if (!base || base[k] !== str) { upd['jewelryData/products/' + k] = v; written[k] = str; n++; }
+            }
+            if (base) {
+                const curKeys = Object.keys(cur).filter(k => cur[k] !== undefined && cur[k] !== null);
+                const baseKeys = Object.keys(base);
+                const gone = baseKeys.filter(k => !(k in cur) || cur[k] === undefined || cur[k] === null);
+                if (gone.length && curKeys.length === 0 && baseKeys.length > 0) {
+                    skippedDeleteAll = true; // never wipe all stock through a routine save
+                } else {
+                    gone.forEach(k => { upd['jewelryData/products/' + k] = null; written[k] = null; n++; });
+                }
+            }
+            if (n > _PROD_DELTA_MAX) {
+                // bulk change: same as the old behaviour (one whole-list write)
+                const all = {}; const w = {};
+                for (const k in cur) { const v = cur[k]; if (v === undefined || v === null) continue; all[k] = v; w[k] = JSON.stringify(v); }
+                return { upd: { 'jewelryData/products': all }, written: w, whole: true, skippedDeleteAll: false };
+            }
+            return { upd, written, whole: false, skippedDeleteAll };
+        }
+        // Called only after the cloud accepted the write
+        function _prodCommitBaseline(delta) {
+            if (!delta) return;
+            if (delta.whole) { _prodBaseline = Object.assign({}, delta.written); return; }
+            if (!_prodBaseline) _prodBaseline = {};
+            for (const k in delta.written) {
+                if (delta.written[k] === null) delete _prodBaseline[k]; else _prodBaseline[k] = delta.written[k];
+            }
+        }
+
         // Save config (rates, tax, loose defaults, base calc)
         function saveConfig() {
             const dataToSave = {
@@ -6118,10 +6175,12 @@
             update['jewelryData/config/menuPrefs']        = menuPrefs || {};
             update['jewelryData/config/upiId']            = shopUpiId || null;
             update['jewelryData/config/upiIds']           = (shopUpiIds && shopUpiIds.length) ? shopUpiIds : null;
-            update['jewelryData/products']                = _fbSafeProducts(_tgStrip(productData)) || {};
+            const _pd = _prodBuildDelta();            // stock: ONLY the items that changed (see CHANGED-ONLY STOCK SAVE above)
+            Object.assign(update, _pd.upd);
+            if (_pd.skippedDeleteAll) console.warn('[Save] stock list is empty locally while the cloud has stock — refusing to delete it through a routine save.');
             update['jewelryData/config/productDataImportedAt'] = productDataImportedAt || 0;
             window.dbSafeUpdate(update)
-                .then(() => { clearPendingSync(); setDataSourceBadge('live'); window._packagingWeightsDirty = false; window._presetStockDirty = false; })
+                .then(() => { _prodCommitBaseline(_pd); clearPendingSync(); setDataSourceBadge('live'); window._packagingWeightsDirty = false; window._presetStockDirty = false; })
                 .catch((err) => {
                     markPendingSync(); window._packagingWeightsDirty = false; window._presetStockDirty = false;
                     // A single invalid key anywhere in this payload (e.g. a
