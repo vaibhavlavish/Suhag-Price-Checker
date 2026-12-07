@@ -7892,12 +7892,12 @@
                     if (sort === 'size-asc')     return (parseFloat(a.d.size) || 0) - (parseFloat(b.d.size) || 0);
                     if (sort === 'size-desc')    return (parseFloat(b.d.size) || 0) - (parseFloat(a.d.size) || 0);
                     if (sort === 'design-asc' || sort === 'design-desc') {
-                        // blank designs always go last; then design (natural order), then item name, then weight
+                        // blank designs always go last; then design (natural order); within a design, price low → high
                         const da = String(a.d.design || '').trim(), db = String(b.d.design || '').trim();
                         if (!da !== !db) return da ? -1 : 1;
                         const c = da.localeCompare(db, undefined, { numeric: true, sensitivity: 'base' });
                         if (c) return sort === 'design-asc' ? c : -c;
-                        return String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true }) || ((a.d.netWeight || 0) - (b.d.netWeight || 0));
+                        return ((a.effectivePrice || 0) - (b.effectivePrice || 0)) || String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true });
                     }
                     return 0;
                 });
