@@ -2753,6 +2753,8 @@
                     <button id="sort-btn-making-desc" class="stock-sort-btn" onclick="setStockSort('making-desc')">Making ↓</button>
                     <button id="sort-btn-size-asc" class="stock-sort-btn" onclick="setStockSort('size-asc')">Size ↑</button>
                     <button id="sort-btn-size-desc" class="stock-sort-btn" onclick="setStockSort('size-desc')">Size ↓</button>
+                    <button id="sort-btn-design-asc" class="stock-sort-btn" onclick="setStockSort('design-asc')">Design A–Z</button>
+                    <button id="sort-btn-design-desc" class="stock-sort-btn" onclick="setStockSort('design-desc')">Design Z–A</button>
                 </div>
             </div>
         </div>
@@ -7889,11 +7891,19 @@
                     if (sort === 'making-desc')  return getMakingNumeric(b.priceResult) - getMakingNumeric(a.priceResult);
                     if (sort === 'size-asc')     return (parseFloat(a.d.size) || 0) - (parseFloat(b.d.size) || 0);
                     if (sort === 'size-desc')    return (parseFloat(b.d.size) || 0) - (parseFloat(a.d.size) || 0);
+                    if (sort === 'design-asc' || sort === 'design-desc') {
+                        // blank designs always go last; then design (natural order), then item name, then weight
+                        const da = String(a.d.design || '').trim(), db = String(b.d.design || '').trim();
+                        if (!da !== !db) return da ? -1 : 1;
+                        const c = da.localeCompare(db, undefined, { numeric: true, sensitivity: 'base' });
+                        if (c) return sort === 'design-asc' ? c : -c;
+                        return String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true }) || ((a.d.netWeight || 0) - (b.d.netWeight || 0));
+                    }
                     return 0;
                 });
 
                 // Determine column label for secondary info
-                const colLabel = sort.startsWith('price') ? 'Price' : sort.startsWith('weight') ? 'Net Wt' : sort.startsWith('making') ? 'Making' : 'Size';
+                const colLabel = sort.startsWith('price') ? 'Price' : sort.startsWith('weight') ? 'Net Wt' : sort.startsWith('making') ? 'Making' : sort.startsWith('design') ? 'Design' : 'Size';
 
                 const productTypes = new Set(allItems.map(i => i.name)).size;
                 const capped = !stockViewShowAll && allItems.length > STOCK_VIEW_CAP;
@@ -7926,6 +7936,7 @@
                     if (sort.startsWith('weight'))  colVal = d.netWeight ? `${d.netWeight}g` : '—';
                     if (sort.startsWith('making'))  colVal = makingStr;
                     if (sort.startsWith('size'))    colVal = d.size || '—';
+                    if (sort.startsWith('design'))  colVal = d.design || '—';
 
                     const row = document.createElement('div');
                     row.style.cssText = `display:grid; grid-template-columns:2fr 1.2fr 1fr 1fr; padding:9px 14px; font-size:13px; align-items:center; border-bottom:${idx < renderItems.length - 1 ? '1px solid #f0f0f0' : 'none'}; background:${idx % 2 === 1 ? '#fafafa' : 'white'}; cursor:pointer;`;
