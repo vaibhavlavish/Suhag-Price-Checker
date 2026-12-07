@@ -14943,9 +14943,8 @@
                 // number + 1 (can repeat across multiple Track B bills until Track A
                 // moves forward) — see _invNextBillNo.
                 const checkoutTrack = invGetCheckoutTrack();
-                const billNo = _invNextBillNo(checkoutTrack);
-
                 const paymentDetails = paymentMode === 'partial' ? (paymentSplit || {}) : {};
+                const billNo = _invNextBillNo(checkoutTrack, _invWillShareB(checkoutTrack, paymentMode || 'none', paymentDetails, 'checkout'));
 
                 const homeState = INV_STATES.find(s => s[0] === invoiceSettings.homeStateCode);
                 const stateDisplay = homeState ? `${homeState[1]} (${homeState[0]})` : invoiceSettings.homeStateCode;
@@ -15097,6 +15096,7 @@
         function _invSaveTrackACopy(rec) {
             if (!rec || rec.track !== 'B') return;
             if (!invCheckoutBoth() && !_invUpiForcesTrackA(rec)) return;
+            if (!rec.sharedNo) { rec.sharedNo = true; _saveInvoiceLocal(); _saveInvoiceRecord(rec); } // number is Track A's +1, for this invoice only
             const copy = JSON.parse(JSON.stringify(rec));
             copy.id = crypto.randomUUID();
             copy.track = 'A';
@@ -15271,7 +15271,7 @@
             // moves forward) — see _invNextBillNo.
             const checkoutTrackC = invGetCheckoutTrack();
             const _editEx = _cartEditExisting(); // editing an existing invoice from the cart → keep its bill no. and date
-            const billNo = _editEx ? _editEx.billNo : _invNextBillNo(checkoutTrackC);
+            const billNo = _editEx ? _editEx.billNo : _invNextBillNo(checkoutTrackC, _invWillShareB(checkoutTrackC, paymentMode || 'none', paymentMode === 'partial' ? (paymentSplit || {}) : {}, 'checkout'));
 
             const d = (_editEx && _editEx.timestamp && !isNaN(new Date(_editEx.timestamp))) ? new Date(_editEx.timestamp) : new Date();
             const dateDisp = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
@@ -19075,10 +19075,11 @@
         // issues a new bill (say SJ-00016) — after which Track B becomes SJ-00017.
         // The bill number itself is just prefix + number, no zero-padding —
         // e.g. prefix "SJ-000" + 1 -> "SJ-0001", +121 -> "SJ-000121".
-        function _invHighestInTrack(track) {
+        function _invHighestInTrack(track, normalOnly) {
             const prefix = invoiceSettings.invPrefix || 'SJ-';
             let max = 0;
             invoiceHistory.forEach(function(i) {
+                if (normalOnly && i.sharedNo) return; // Track B bills that borrowed Track A's number don't move B's own count
                 if (i.track === track && !i.draft && i.billNo && i.billNo.startsWith(prefix)) {
                     const num = parseInt(i.billNo.slice(prefix.length), 10);
                     if (!isNaN(num) && num > max) max = num;
@@ -19086,9 +19087,22 @@
             });
             return max;
         }
-        function _invNextBillNo(track) {
+        // NEW RULES
+        //  • Track A: its own latest + 1.
+        //  • Track B (normal mode): its OWN latest + 1, one after another — ignores Track A.
+        //  • Track B bill that is ALSO filed to Track A ("Both tracks" 5-tap mode, or a UPI ticked in
+        //    Manage Track A): shared = true → Track A's latest + 1 for both copies. That number is for
+        //    that invoice only (flagged sharedNo) and does not move Track B's own count.
+        function _invWillShareB(track, pm, pd, source) {
+            if (track !== 'B') return false;
+            return invCheckoutBoth() || _invUpiForcesTrackA({ track: 'B', paymentMethod: pm, paymentDetails: pd || {}, source: source || 'checkout' });
+        }
+        function _invNextBillNo(track, shared) {
             const prefix = invoiceSettings.invPrefix || 'SJ-';
             const startOverride = parseInt(invoiceSettings.invStartNumber, 10) || 1;
+            if (track === 'B' && !shared) {
+                return prefix + String(Math.max(_invHighestInTrack('B', true), startOverride - 1) + 1);
+            }
             const maxA = _invHighestInTrack('A');
             // Track A's own anchor — its history, floored by the editable start number.
             const trackAAnchor = Math.max(maxA, startOverride - 1);
@@ -20602,6 +20616,18 @@
         // then add 1 and issue that number.
         let _invIssuedMax = {}; // { 'A': N, 'B': N }
 
+        // Manual Invoice tab: the box is pre-filled with Track B's own next number. If this Track B bill will also
+        // be filed to Track A (Both mode / UPI tick) and the number wasn't typed by hand, use Track A's +1 instead.
+        function _invResolveManualBillNo(fieldVal, pm, pd) {
+            const v = (fieldVal || '').trim();
+            if (currentInvTrack !== 'B') return v || _invNextBillNo(currentInvTrack);
+            if (_invWillShareB('B', pm, pd, 'manual') && (!v || v === _invNextBillNo('B', false))) {
+                const n = _invNextBillNo('B', true);
+                const el = document.getElementById('inv-bill-no'); if (el) el.value = n;
+                return n;
+            }
+            return v || _invNextBillNo('B', false);
+        }
         function invAutoBillNo() {
             const el = document.getElementById('inv-bill-no');
             if (el && !el.value) {
@@ -20712,7 +20738,7 @@
             const custMob = document.getElementById('inv-cust-mob').value.trim();
             const custAddr = areaCorrectAddress(document.getElementById('inv-cust-addr').value.trim());
             const custGstin = (document.getElementById('inv-cust-gstin') ? document.getElementById('inv-cust-gstin').value.trim().toUpperCase() : '');
-            const billNo = document.getElementById('inv-bill-no').value.trim() || _invNextBillNo(currentInvTrack);
+            let billNo = document.getElementById('inv-bill-no').value.trim() || _invNextBillNo(currentInvTrack);
             const dateRaw = document.getElementById('inv-date').value || '';
             const stateSel = document.getElementById('inv-state');
             const state = stateSel?.selectedOptions[0]?.textContent || invoiceSettings.homeStateCode;
@@ -20720,6 +20746,7 @@
             const receipt = parseFloat(document.getElementById('inv-receipt').value) || 0;
             const paymentMethod = window._invPaymentMethod || 'none';
             const paymentDetails = window._invPaymentDetails || {};
+            billNo = _invResolveManualBillNo(document.getElementById('inv-bill-no').value, paymentMethod, paymentDetails);
 
             const dp = dateRaw.split('-');
             const _eInv = (invEditingId && invoiceHistory.find(i => i.id === invEditingId)) || null;
@@ -21423,7 +21450,7 @@
                 showCustomAlert('Select a creditor first (tap "select creditor" next to Credit, or use the Creditor button at the top).');
                 return;
             }
-            const billNo = document.getElementById('inv-bill-no').value.trim() || _invNextBillNo(currentInvTrack);
+            let billNo = document.getElementById('inv-bill-no').value.trim() || _invNextBillNo(currentInvTrack);
             const custName = document.getElementById('inv-cust-name').value.trim() || '—';
             const custMob = document.getElementById('inv-cust-mob').value.trim();
             const custAddr = areaCorrectAddress(document.getElementById('inv-cust-addr').value.trim());
@@ -21432,6 +21459,7 @@
             const receipt = parseFloat(document.getElementById('inv-receipt').value) || 0;
             const paymentMethod = window._invPaymentMethod || 'none';
             const paymentDetails = window._invPaymentDetails || {};
+            billNo = _invResolveManualBillNo(document.getElementById('inv-bill-no').value, paymentMethod, paymentDetails);
 
             const sub = invRows.reduce((s, r) => s + invTaxableVal(r), 0);
             const t = invComputeTotals(sub, finalAmt, undefined, invExemptSub(invRows), invHmTotal(invRows));
