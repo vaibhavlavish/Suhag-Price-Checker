@@ -21911,9 +21911,17 @@
             document.getElementById('ord-f-rate').value = o ? o.rate : '';
             if (!o) ordStampChanged();
             document.getElementById('ord-f-note').value = o ? (o.note || '') : '';
+            document.getElementById('ord-f-rb').value = (o && o.rateBooked > 0) ? o.rateBooked : '';
+            document.getElementById('ord-f-rb-box').style.display = 'none'; // hidden; tap the form heading to reveal
             document.getElementById('ord-f-advbox').style.display = o ? 'none' : 'block';
             if (!o) { _ordInitPay('ofp'); }
             document.getElementById('order-form-modal').style.display = 'flex';
+        }
+        // Tapping the form heading ("New Order" / "Edit Order") shows or hides the private pure-rate box.
+        function ordToggleRb() {
+            const b = document.getElementById('ord-f-rb-box');
+            b.style.display = b.style.display === 'none' ? 'block' : 'none';
+            if (b.style.display === 'block') document.getElementById('ord-f-rb').focus();
         }
         function ordCloseForm() { document.getElementById('order-form-modal').style.display = 'none'; }
         function ordStampChanged() {
@@ -21935,6 +21943,7 @@
                 rate: rate,
                 note: document.getElementById('ord-f-note').value.trim()
             };
+            { const _rb = parseFloat(document.getElementById('ord-f-rb').value) || 0; fields.rateBooked = _rb > 0 ? parseFloat(_rb.toFixed(2)) : null; }
             // Order date: keep the original time-of-day when the date is unchanged; today = now.
             const _dv = document.getElementById('ord-f-date').value;
             const _ordTs = (old) => {
@@ -22040,7 +22049,7 @@
             const o = orders.find(x => x.id === invAdvance.orderId); if (!o) return null;
             let amt = Math.round(invAdvanceAmt());
             const _nb = Math.round(_invNetBeforeAdv()); if (_nb > 0 && amt > _nb) amt = _nb; // advance can never exceed the bill
-            return { orderId: o.id, amount: amt, byMode: _ordByMode(o, amt), orderSnapshot: _ordClone(o) };
+            return { orderId: o.id, amount: amt, byMode: _ordByMode(o, amt), orderSnapshot: _ordClone(o), livePureGold: parseFloat((getPureRate('gold') || 0).toFixed(2)) };
         }
         function _invAdvAmtNow() { const a = _invAdvanceForRecord(); return a ? (a.amount || 0) : 0; }
         function _invAdvanceName() {
@@ -22106,7 +22115,7 @@
         function _cartAdvanceForRecord() {
             const o = _cartAdvOrder(), a = _cartAdvAmt();
             if (!o || !(a > 0)) return null;
-            return { orderId: o.id, amount: a, byMode: _ordByMode(o, a), orderSnapshot: _ordClone(o) };
+            return { orderId: o.id, amount: a, byMode: _ordByMode(o, a), orderSnapshot: _ordClone(o), livePureGold: parseFloat((getPureRate('gold') || 0).toFixed(2)) };
         }
         function _cartPersistAdvance() { try { localStorage.setItem('suhagPriceCheckerCartAdvance', JSON.stringify(cartAdvance)); } catch (e) {} }
         function _cartClearAdvance() { cartAdvance = null; try { localStorage.removeItem('suhagPriceCheckerCartAdvance'); } catch (e) {} }
@@ -23823,7 +23832,7 @@
     <div id="order-form-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:1700; align-items:center; justify-content:center;">
         <div style="background:white; border-radius:16px; margin:12px; max-width:440px; width:100%; max-height:92vh; overflow-y:auto; padding:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h4 id="ord-form-title" style="margin:0;">New Order</h4>
+                <h4 id="ord-form-title" onclick="ordToggleRb()" style="margin:0; cursor:pointer; user-select:none; -webkit-user-select:none;">New Order</h4>
                 <span onclick="ordCloseForm()" style="cursor:pointer; font-size:20px; padding:0 6px;">✕</span>
             </div>
             <label style="font-size:11px; color:#888; display:block; margin-bottom:2px;">Order date</label>
@@ -23835,6 +23844,10 @@
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:7px;">
                 <select id="ord-f-stamp" onchange="ordStampChanged()" style="margin:0; width:100%;"></select>
                 <input type="number" id="ord-f-rate" placeholder="Rate ₹ per gram *" step="0.01" style="margin:0; width:100%;">
+            </div>
+            <div id="ord-f-rb-box" style="display:none; margin:0 0 8px;">
+                <input type="number" id="ord-f-rb" placeholder="Rate booked — pure 24K ₹ per gram (optional)" step="0.01" style="margin:0; width:100%;">
+                <div style="font-size:11px; color:#888; margin-top:3px;">Shop's own rate, used only by Purchase Manager for profit. Blank = invoice-date rate.</div>
             </div>
             <input type="text" id="ord-f-note" placeholder="Note, e.g. 2 bangles ~40g (optional)" style="margin:0 0 10px; width:100%;">
             <div id="ord-f-advbox">
