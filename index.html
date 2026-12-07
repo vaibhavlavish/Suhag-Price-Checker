@@ -20536,8 +20536,8 @@
                     desc: itmSettings.printName,
                     hsn: itmSettings.hsn, pc: 1,
                     grWt: parseFloat(gw.toFixed(3)), nlWt: parseFloat(nw.toFixed(3)),
-                    rate: parseFloat((_srateOf(d) || (item.bookedRate && metal === 'gold' ? item.bookedRate : rv)).toFixed(2)), // SRATE items use their own rate, not the metal rate; an order's booked rate wins when applied
-                    pureRate: parseFloat(((item.bookedPure && metal === 'gold' ? item.bookedPure : pureRate) || 0).toFixed(2)),
+                    rate: parseFloat((_srateOf(d) || (item.bookedRate ? item.bookedRate : rv)).toFixed(2)), // SRATE items use their own rate, not the metal rate; an order's booked rate wins when applied
+                    pureRate: parseFloat(((item.bookedPure ? item.bookedPure : pureRate) || 0).toFixed(2)),
                     makingType: mk.makingType, makingPct: parseFloat((mk.makingPct || 0).toFixed(2)),
                     metal: metal,
                     itemName: d.itemName || item.barcode || '', // actual stock name, frozen — see invDescChange for why
@@ -21880,7 +21880,7 @@
                         <div style="font-size:11px;color:#999;white-space:nowrap;">${isNaN(d) ? '' : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
                     </div>
                     <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;">
-                        <span style="background:#FFF8E1;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:700;">${invEscH(o.stamp)} @ ${_ordMoney(o.rate)}/g</span>
+                        <span style="background:#FFF8E1;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:700;">${o.metal === 'silver' ? '🥈 Silver' : '🥇 Gold'} · ${invEscH(o.stamp)} @ ${_ordMoney(o.rate)}/g</span>
                     </div>
                     ${o.note ? `<div style="font-size:12px;color:#444;margin-bottom:6px;">📝 ${invEscH(o.note)}</div>` : ''}
                     ${advRows || '<div style="font-size:12px;color:#999;">No advance received yet</div>'}
@@ -21899,7 +21899,9 @@
             _ordEditId = id || null;
             const o = id ? orders.find(x => x.id === id) : null;
             const sel = document.getElementById('ord-f-stamp');
-            const stamps = Object.keys((rates && rates.gold) || {});
+            const _mt = (o && o.metal === 'silver') ? 'silver' : 'gold';
+            document.getElementById('ord-f-metal').value = _mt;
+            const stamps = Object.keys((rates && rates[_mt]) || {});
             sel.innerHTML = stamps.map(s => `<option value="${invEscH(s)}">${invEscH(s)}</option>`).join('');
             document.getElementById('ord-form-title').textContent = o ? 'Edit Order' : 'New Order';
             { const _d = o ? new Date(o.createdAt) : new Date(); document.getElementById('ord-f-date').value = isNaN(_d) ? '' : _localDateStr(_d); }
@@ -21907,7 +21909,7 @@
             document.getElementById('ord-f-mob').value = o ? (o.custMob || '') : '';
             document.getElementById('ord-f-addr').value = o ? (o.custAddr || '') : '';
             if (o && stamps.indexOf(o.stamp) < 0) sel.insertAdjacentHTML('beforeend', `<option value="${invEscH(o.stamp)}">${invEscH(o.stamp)}</option>`);
-            sel.value = o ? o.stamp : (stamps.includes('22K') ? '22K' : stamps[0] || '');
+            sel.value = o ? o.stamp : (_mt === 'gold' && stamps.includes('22K') ? '22K' : stamps[0] || '');
             document.getElementById('ord-f-rate').value = o ? o.rate : '';
             if (!o) ordStampChanged();
             document.getElementById('ord-f-note').value = o ? (o.note || '') : '';
@@ -21926,8 +21928,19 @@
         function ordCloseForm() { document.getElementById('order-form-modal').style.display = 'none'; }
         function ordStampChanged() {
             const st = document.getElementById('ord-f-stamp').value;
-            const r = rates && rates.gold && rates.gold[st];
+            const _m = document.getElementById('ord-f-metal').value || 'gold';
+            const r = rates && rates[_m] && rates[_m][st];
             if (r) document.getElementById('ord-f-rate').value = parseFloat(parseFloat(r).toFixed(2));
+        }
+        // Gold / Silver switch on the order form: reload the stamp list and fill the live rate.
+        function ordMetalChanged() {
+            const m = document.getElementById('ord-f-metal').value || 'gold';
+            const stamps = Object.keys((rates && rates[m]) || {});
+            const sel = document.getElementById('ord-f-stamp');
+            sel.innerHTML = stamps.map(s => `<option value="${invEscH(s)}">${invEscH(s)}</option>`).join('');
+            sel.value = (m === 'gold' && stamps.includes('22K')) ? '22K' : (stamps[0] || '');
+            document.getElementById('ord-f-rate').value = '';
+            ordStampChanged();
         }
         function ordSaveForm() {
             const name = document.getElementById('ord-f-name').value.trim();
@@ -21938,7 +21951,7 @@
                 custName: name,
                 custMob: document.getElementById('ord-f-mob').value.trim(),
                 custAddr: document.getElementById('ord-f-addr').value.trim(),
-                metal: 'gold',
+                metal: document.getElementById('ord-f-metal').value === 'silver' ? 'silver' : 'gold',
                 stamp: document.getElementById('ord-f-stamp').value,
                 rate: rate,
                 note: document.getElementById('ord-f-note').value.trim()
@@ -21955,15 +21968,15 @@
             };
             if (_ordEditId) {
                 const o = orders.find(x => x.id === _ordEditId); if (!o) return;
-                const st = fields.stamp === o.stamp;
+                const st = fields.stamp === o.stamp && fields.metal === (o.metal || 'gold');
                 Object.assign(o, fields);
                 o.createdAt = _ordTs(o.createdAt);
-                if (!st || !o.pureRate) o.pureRate = parseFloat((getPureRate('gold') || 0).toFixed(2));
+                if (!st || !o.pureRate) o.pureRate = parseFloat((getPureRate(fields.metal) || 0).toFixed(2));
                 _ordSave(o);
             } else {
                 const pay = _ordReadPay('ofp');
                 const o = Object.assign({ id: crypto.randomUUID(), createdAt: _ordTs(null), advances: [], applied: 0,
-                    pureRate: parseFloat((getPureRate('gold') || 0).toFixed(2)) }, fields);
+                    pureRate: parseFloat((getPureRate(fields.metal) || 0).toFixed(2)) }, fields);
                 if (pay.amount > 0) _ordAddAdvance(o, pay);
                 _ordSave(o);
             }
@@ -22155,8 +22168,9 @@
         function cartOrderUseRate() {
             const o = _cartAdvOrder(); if (!o) return;
             const stampLC = String(o.stamp || '').toLowerCase();
-            const livePure = getPureRate('gold') || 0;
-            const liveRate = (rates.gold && rates.gold[o.stamp]) || 0;
+            const _om = (o.metal === 'silver') ? 'silver' : 'gold';
+            const livePure = getPureRate(_om) || 0;
+            const liveRate = (rates[_om] && rates[_om][o.stamp]) || 0;
             const bookedPure = (liveRate && livePure) ? o.rate * livePure / liveRate : (o.pureRate || 0);
             const tx = (typeof taxRate === 'number') ? taxRate : 0;
             let done = 0, skipped = 0;
@@ -22170,7 +22184,7 @@
             cart.forEach(item => {
                 if (item.type === 'repair' || item.type === 'custom') return;
                 if (item.type === 'loose') {
-                    if ((item.metal || '').toLowerCase() !== 'gold' || String(item.stamp || '').toLowerCase() !== stampLC) return;
+                    if ((item.metal || '').toLowerCase() !== _om || String(item.stamp || '').toLowerCase() !== stampLC) return;
                     if (item.makingType === 'mrp' || item.makingType === 'srate' || item.rate === undefined || item.subtotal === undefined) { skipped++; return; }
                     if (Math.abs(item.rate - o.rate) < 0.005) return; // already at the booked rate
                     const w = item.weight || 0, curPure = item.bookedPure || livePure;
@@ -22183,7 +22197,7 @@
                     done++; return;
                 }
                 const d = productData[item.barcode]; if (!d) return;
-                if ((d.metal || '').toLowerCase() !== 'gold' || String(d.stamp || '').toLowerCase() !== stampLC) return;
+                if ((d.metal || '').toLowerCase() !== _om || String(d.stamp || '').toLowerCase() !== stampLC) return;
                 if (_srateOf(d) > 0 || _productUsesMrp(d)) { skipped++; return; }
                 if (item.bookedRate && Math.abs(item.bookedRate - o.rate) < 0.005) return; // already applied
                 const ov = item.makingOverride;
@@ -22205,7 +22219,7 @@
             });
             if (done) { _autoRoundCartAdjustment(); localStorage.setItem('suhagPriceCheckerCart', JSON.stringify(cart)); openCart(); }
             invToast(done ? `⭐ Booked rate ${_ordMoney(o.rate)}/g applied to ${done} item${done > 1 ? 's' : ''}` + (skipped ? ` · ${skipped} left as is` : '')
-                          : (skipped ? `${skipped} item(s) could not be re-priced automatically` : `No ${o.stamp} gold item in the cart`));
+                          : (skipped ? `${skipped} item(s) could not be re-priced automatically` : `No ${o.stamp} ${_om} item in the cart`));
         }
         // Credit on an order account: the order's customer becomes (or is matched to) a credit account.
         function _ordEnsureCreditor(o) {
@@ -22255,12 +22269,12 @@
             const o = orders.find(x => x.id === invAdvance.orderId); if (!o) return;
             let n = 0;
             invRows.forEach(r => {
-                if (String(r.stamp || '').toLowerCase() === String(o.stamp || '').toLowerCase() && (r.metal || 'gold') === 'gold') {
+                if (String(r.stamp || '').toLowerCase() === String(o.stamp || '').toLowerCase() && (r.metal || 'gold') === (o.metal || 'gold')) {
                     r.rate = o.rate; if (o.pureRate) r.pureRate = o.pureRate; n++;
                 }
             });
             invRenderRows(); invRecalc();
-            invToast(n ? `Booked rate applied to ${n} item${n > 1 ? 's' : ''}` : `No ${o.stamp} gold item in the bill yet — add it, then tap again`);
+            invToast(n ? `Booked rate applied to ${n} item${n > 1 ? 's' : ''}` : `No ${o.stamp} ${o.metal || 'gold'} item in the bill yet — add it, then tap again`);
         }
         // After an invoice that used an order's advance is saved: the order is used up (wiped) — or keeps any leftover advance.
         function _invOrderConsume(rec, isEdit) {
@@ -23842,6 +23856,10 @@
             <input type="text" id="ord-f-addr" placeholder="Address (optional)" style="margin:0 0 10px; width:100%;">
             <div style="font-size:11px; font-weight:700; color:#777; margin-bottom:4px;">BOOKED RATE</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:7px;">
+                <select id="ord-f-metal" onchange="ordMetalChanged()" style="grid-column:1/-1; margin:0; width:100%;">
+                    <option value="gold">🥇 Gold</option>
+                    <option value="silver">🥈 Silver</option>
+                </select>
                 <select id="ord-f-stamp" onchange="ordStampChanged()" style="margin:0; width:100%;"></select>
                 <input type="number" id="ord-f-rate" placeholder="Rate ₹ per gram *" step="0.01" style="margin:0; width:100%;">
             </div>
