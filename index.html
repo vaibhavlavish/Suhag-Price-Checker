@@ -18072,7 +18072,7 @@
             const pieceOnly = info.oneG || (real && !info.metals.length && info.hasPiece);
             document.getElementById('sup-kind-metal').style.display = info.oneG ? 'none' : '';
             const eb = document.getElementById('sup-party-edit'); if (eb) eb.style.display = real ? 'block' : 'none';
-            document.getElementById('sup-kind-amount').style.display = info.oneG ? 'none' : '';
+            document.getElementById('sup-kind-amount').style.display = 'none';
             // Credit owed only in rupees (no metal outstanding) -> default to the Amount tab: no weight needed.
             const amtOnly = real && !info.oneG && _supEditId == null && _supCashOwed(pid) > 0.5 && _supOutstanding(pid, 'Gold') < 0.001 && _supOutstanding(pid, 'Silver') < 0.001;
             _supSetKind(pieceOnly ? 'piece' : (amtOnly ? 'amount' : (initial ? 'metal' : ((_supKind === 'amount' && _supEditId == null) ? 'metal' : _supKind))));
@@ -18121,11 +18121,11 @@
             _supEditId = orig.id;
             _supSkipIds = new Set([s.paymentId, s.purchaseId, s.pieceBillId, s.piecePayId].filter(Boolean));
             _supOldAuto = (s.partyName || '') + ' — ' + (s.kind === 'piece' ? (s.desc || 'per-piece supplies') : s.kind === 'amount' ? 'amount payment' : (s.weight + 'g ' + s.metal + ' @ ₹' + s.rate));
-            _supKind = (s.kind === 'piece' || s.kind === 'amount') ? s.kind : 'metal';
+            _supKind = (s.kind === 'piece' || s.kind === 'amount') ? 'piece' : 'metal';
             _openSupplierPayDialog(Object.assign({}, orig));      // working copy: nothing changes until Save
             const g = id => document.getElementById(id);
             if (!s.adhoc && s.partyId && pmParties.some(x => x.id === s.partyId)) g('sup-party').value = s.partyId;
-            _supKind = (s.kind === 'piece' || s.kind === 'amount') ? s.kind : 'metal';      // the open call above resets it to Metal
+            _supKind = (s.kind === 'piece' || s.kind === 'amount') ? 'piece' : 'metal';      // the open call above resets it to Metal
             _supApplyPartyMetal(false);
             if (_supKind === 'metal') {
                 const ms = g('sup-metal');
@@ -18163,7 +18163,7 @@
             _supApplyPartyMetal(false);
         }
         function _supSetKind(k) {
-            _supKind = (k === 'piece' || k === 'amount') ? k : 'metal';
+            _supKind = (k === 'piece' || k === 'amount') ? 'piece' : 'metal';
             ['metal', 'piece', 'amount'].forEach(x => {
                 const b = document.getElementById('sup-kind-' + x);
                 b.style.border = x === _supKind ? '2.5px solid #1565C0' : '2px solid #e0e0e0';
@@ -18197,8 +18197,8 @@
             } else if (_supKind === 'amount') {
                 let t = '';
                 if (pid && pid !== '__new' && pid !== '__adhoc') {
-                    const owed = _supCashOwed(pid);
-                    t += 'Amount owed to this supplier: <b>₹' + _fmt(owed) + '</b><br>After this payment: <b>₹' + _fmt(Math.max(0, owed - amt)) + '</b>';
+                    const cashO = _supCashOwed(pid), pcO = Math.max(0, _supPieceBalance(pid)), owed = cashO + pcO;
+                    t += 'Amount owed to this supplier: <b>₹' + _fmt(owed) + '</b>' + (cashO > 0.5 && pcO > 0.5 ? ' <span style="color:#888;">(₹' + _fmt(cashO) + ' amount + ₹' + _fmt(pcO) + ' per-piece)</span>' : '') + '<br>After this payment: <b>₹' + _fmt(Math.max(0, owed - amt)) + '</b>';
                     if (amt > owed + 0.5) t += '<br><b style="color:#c62828;">More than what is owed in amount.</b>';
                 } else t = 'Pick a supplier to settle their credit that is owed in rupees.';
                 document.getElementById('sup-amount-info').innerHTML = t;
@@ -18207,7 +18207,8 @@
                 let t = '';
                 if (pid && pid !== '__new' && pid !== '__adhoc') {
                     const bal = _supPieceBalance(pid);
-                    t += 'Credit owed to this supplier now: <b>₹' + _fmt(bal) + '</b><br>After this: <b>₹' + _fmt(Math.max(0, bal + bill - amt)) + '</b>';
+                    { const pcB = Math.max(0, bal), cashO = _supCashOwed(pid), owed = pcB + cashO;
+                        t += 'Amount owed to this supplier now: <b>₹' + _fmt(owed) + '</b>' + (cashO > 0.5 && pcB > 0.5 ? ' <span style="color:#888;">(₹' + _fmt(cashO) + ' amount + ₹' + _fmt(pcB) + ' per-piece)</span>' : '') + '<br>After this: <b>₹' + _fmt(Math.max(0, owed + bill - amt)) + '</b>'; }
                 } else if (bill > 0) {
                     t += 'Left on credit after this: <b>₹' + _fmt(Math.max(0, bill - amt)) + '</b>';
                 }
@@ -18263,11 +18264,21 @@
             let autoNote = '';
             if (_supKind === 'amount') {
                 if (!isAdhoc) {
-                    const owedAmt = extra['parties/' + partyId] ? 0 : _supCashOwed(partyId);
-                    if (e.amount > owedAmt + 0.5) { showCustomAlert('This supplier is owed only ₹' + _fmt(owedAmt) + ' in amount. Use the Metal or Per-piece tab if this payment is for something else.'); return; }
-                    const payId = crypto.randomUUID();
-                    extra['payments/' + payId] = { id: payId, partyId, track: 'B', payType: 'amount', amount: e.amount, note: e.note || null, date, createdAt, source: 'pos', ledgerEntryId: e.id };
-                    sup.paymentId = payId;
+                    // amount credit and per-piece bills are one pool of money owed: settle the amount credit first, the rest goes to per-piece bills
+                    const _newP = !!extra['parties/' + partyId];
+                    const cashOwed = _newP ? 0 : _supCashOwed(partyId), pcOwed = _newP ? 0 : Math.max(0, _supPieceBalance(partyId));
+                    if (e.amount > cashOwed + pcOwed + 0.5) { showCustomAlert('This supplier is owed only ₹' + _fmt(cashOwed + pcOwed) + ' (amount + per-piece). Use the Metal tab if this payment is for something else.'); return; }
+                    const toCash = Math.min(e.amount, cashOwed), toPc = Math.round((e.amount - toCash) * 100) / 100;
+                    if (toCash > 0.005 || !(toPc > 0.005)) {
+                        const payId = crypto.randomUUID();
+                        extra['payments/' + payId] = { id: payId, partyId, track: 'B', payType: 'amount', amount: toCash > 0.005 ? toCash : e.amount, note: e.note || null, date, createdAt, source: 'pos', ledgerEntryId: e.id };
+                        sup.paymentId = payId;
+                    }
+                    if (toPc > 0.005) {
+                        const pId = crypto.randomUUID();
+                        extra['pieceSupplies/' + pId] = { id: pId, partyId, track: 'B', kind: 'payment', desc: 'Amount payment', qty: 0, amount: toPc, date, createdAt, source: 'pos', ledgerEntryId: e.id };
+                        sup.piecePayId = pId;
+                    }
                 }
                 autoNote = 'amount payment';
             } else if (_supKind === 'metal') {
@@ -18315,9 +18326,21 @@
                     sup.pieceBillId = billId;
                 }
                 if (!isAdhoc) {
-                    const pId = crypto.randomUUID();
-                    extra['pieceSupplies/' + pId] = { id: pId, partyId, track: 'B', kind: 'payment', desc, qty, amount: e.amount, date, createdAt, source: 'pos', ledgerEntryId: e.id };
-                    sup.piecePayId = pId;
+                    // anything paid beyond the per-piece balance (+ any new bill) settles the supplier's amount credit
+                    const _newP = !!extra['parties/' + partyId];
+                    const pcBal = _newP ? 0 : Math.max(0, _supPieceBalance(partyId)), cashOwed = _newP ? 0 : _supCashOwed(partyId);
+                    const excess = e.amount - (pcBal + bill);
+                    const toCash = (excess > 0.5 && cashOwed > 0.005) ? Math.min(excess, cashOwed) : 0;
+                    if (toCash > 0.005) {
+                        const payId = crypto.randomUUID();
+                        extra['payments/' + payId] = { id: payId, partyId, track: 'B', payType: 'amount', amount: toCash, note: e.note || null, date, createdAt, source: 'pos', ledgerEntryId: e.id };
+                        sup.paymentId = payId;
+                    }
+                    if (e.amount - toCash > 0.005) {
+                        const pId = crypto.randomUUID();
+                        extra['pieceSupplies/' + pId] = { id: pId, partyId, track: 'B', kind: 'payment', desc, qty, amount: Math.round((e.amount - toCash) * 100) / 100, date, createdAt, source: 'pos', ledgerEntryId: e.id };
+                        sup.piecePayId = pId;
+                    }
                 }
                 sup.desc = desc; sup.qty = qty; sup.billAmount = bill;
                 autoNote = desc || 'per-piece supplies';
@@ -24018,8 +24041,8 @@
             <div id="sup-balance-box" style="display:none; background:#F7F7F5; border-radius:10px; padding:10px 12px; margin:2px 0 6px;"></div>
             <div style="display:flex; gap:8px; margin:6px 0 12px;">
                 <button onclick="_supSetKind('metal')" id="sup-kind-metal" style="flex:1; padding:10px 4px; border:2px solid #e0e0e0; background:white; border-radius:10px; font-size:13px; font-weight:700; color:#333; cursor:pointer;">⚖️ Metal</button>
-                <button onclick="_supSetKind('piece')" id="sup-kind-piece" style="flex:1; padding:10px 4px; border:2px solid #e0e0e0; background:white; border-radius:10px; font-size:13px; font-weight:700; color:#333; cursor:pointer;">🧩 Per-piece</button>
-                <button onclick="_supSetKind('amount')" id="sup-kind-amount" style="flex:1; padding:10px 4px; border:2px solid #e0e0e0; background:white; border-radius:10px; font-size:13px; font-weight:700; color:#333; cursor:pointer;">₹ Amount</button>
+                <button onclick="_supSetKind('piece')" id="sup-kind-piece" style="flex:1; padding:10px 4px; border:2px solid #e0e0e0; background:white; border-radius:10px; font-size:13px; font-weight:700; color:#333; cursor:pointer;">₹ Amount</button>
+                <button onclick="_supSetKind('amount')" id="sup-kind-amount" style="display:none; flex:1; padding:10px 4px; border:2px solid #e0e0e0; background:white; border-radius:10px; font-size:13px; font-weight:700; color:#333; cursor:pointer;">₹ Amount</button>
             </div>
             <div id="sup-amount-box" style="display:none;"><div id="sup-amount-info" style="font-size:12px; color:#666; margin-bottom:12px; line-height:1.6;"></div></div>
             <div id="sup-metal-box">
