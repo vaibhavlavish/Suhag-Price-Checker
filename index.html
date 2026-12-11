@@ -15078,8 +15078,7 @@
         // carries no creditor link so a credit sale isn't counted twice.
         // "Manage Track A" → a Track B sale paid (fully or partly) through a UPI ID the owner ticked
         // also gets a Track A copy, even when checkout is in plain Track-B-only mode.
-        function _invUpiForcesTrackA(rec) {
-            if (!invUpiBothTracks.length || !rec) return false;
+        function _invResolveUpiEntry(rec) {
             let entry = null;
             const _one = (shopUpiIds && shopUpiIds.length === 1 ? shopUpiIds[0] : null);
             const _manual = rec.source !== 'checkout'; // manual Invoice tab uses its own UPI QR panels
@@ -15089,13 +15088,50 @@
             } else if (rec.paymentMethod === 'partial' && rec.paymentDetails && rec.paymentDetails.upi > 0) {
                 entry = (_manual ? (_uq['inv-uqrp'] && _uq['inv-uqrp'].entry) : window._selectedPartialUpiEntry) || _one;
             }
+            return entry;
+        }
+        function _invUpiForcesTrackA(rec) {
+            if (!invUpiBothTracks.length || !rec) return false;
+            const entry = _invResolveUpiEntry(rec);
             if (!entry || !entry.upi) return false;
             const _u = String(entry.upi).trim().toLowerCase();
             return invUpiBothTracks.some(x => String(x).trim().toLowerCase() === _u);
         }
+        // Does this payment include UPI?
+        function _invRecHasUpi(rec) {
+            return !!rec && (rec.paymentMethod === 'upi' || (rec.paymentMethod === 'partial' && rec.paymentDetails && rec.paymentDetails.upi > 0));
+        }
+        // SAFETY NET: 'Manage Track A' is in use, the sale has a UPI part, there are several UPI IDs,
+        // but the app can't tell which one was used -> the Track A copy would be skipped SILENTLY.
+        // Never silent: warn loudly (shown with the "Completed" message, or on its own for manual invoices).
+        function _invWarnTrackAUnknown(rec) {
+            if (!invUpiBothTracks.length || !_invRecHasUpi(rec)) return;
+            if (!shopUpiIds || shopUpiIds.length < 2) return;
+            if (_invResolveUpiEntry(rec)) return;
+            window._invTrackAWarn = '⚠️ <b>Track A copy NOT made</b> for ' + escHtml(String(rec.billNo || '')) + ' — the app could not tell which UPI ID received this payment.<br>Open this invoice in Track B and tap <b>Copy to Track A</b> now if it went to a Track A UPI ID.';
+            setTimeout(function () {
+                if (window._invTrackAWarn) { var m = window._invTrackAWarn; window._invTrackAWarn = null; showCustomAlert(m); }
+            }, 1500);
+        }
+        // Checkout: when Manage Track A is in use and several UPI IDs exist, the cashier MUST pick which
+        // UPI ID got the money before confirming (otherwise the Track A decision is a guess).
+        function _invNeedUpiPick(mode, upiAmt) {
+            if (!invUpiBothTracks.length || !shopUpiIds || shopUpiIds.length < 2) return false;
+            if (mode === 'upi') {
+                if (window._selectedUpiEntry) return false;
+                window._upiQrContext = 'full';
+            } else if (mode === 'partial' && upiAmt > 0) {
+                if (window._selectedPartialUpiEntry) return false;
+                window._upiQrContext = 'partial';
+                window._partialUpiAmount = upiAmt;
+            } else return false;
+            invToast('📱 Pick which UPI ID received this payment, then confirm again');
+            openUpiPaySelectModal();
+            return true;
+        }
         function _invSaveTrackACopy(rec) {
             if (!rec || rec.track !== 'B') return;
-            if (!invCheckoutBoth() && !_invUpiForcesTrackA(rec)) return;
+            if (!invCheckoutBoth() && !_invUpiForcesTrackA(rec)) { _invWarnTrackAUnknown(rec); return; }
             if (!rec.sharedNo) { rec.sharedNo = true; _saveInvoiceLocal(); _saveInvoiceRecord(rec); } // number is Track A's +1, for this invoice only
             const copy = JSON.parse(JSON.stringify(rec));
             copy.id = crypto.randomUUID();
@@ -15530,6 +15566,7 @@
                     return null;
                 }
 
+                if (_invNeedUpiPick('partial', upi)) return null;
                 payment = { mode: 'partial', cash, upi, card, credit };
                 cashPortion = cash;
                 const parts = [];
@@ -15539,6 +15576,7 @@
                 if (credit > 0) parts.push(`Credit ₹${credit.toFixed(0)}`);
                 saleNote = 'Split — ' + parts.join(' + ');
             } else {
+                if (_invNeedUpiPick(mode, 0)) return null;
                 payment = { mode };
                 if (mode === 'cash')  { saleNote = 'Cash sale'; }
                 else if (mode === 'upi')  { saleNote = 'UPI sale';  cashPortion = 0; }
@@ -15719,7 +15757,8 @@
             } else {
                 const _crObj = _creditCid ? creditors.find(x => x.id === _creditCid) : null;
                 const _crMsg = _creditCid ? '<br>' + _cdFmt(_creditAmt) + ' added to ' + escHtml(_crObj ? _crObj.name : 'creditor') + '\'s credit.' : '';
-                showCustomAlert(_wasEdit ? 'Invoice updated✅!' + _crMsg : (hadInvoice ? 'Completed✅!' : 'Sale recorded!') + _crMsg);
+                const _taW = window._invTrackAWarn; window._invTrackAWarn = null;
+                showCustomAlert((_wasEdit ? 'Invoice updated✅!' + _crMsg : (hadInvoice ? 'Completed✅!' : 'Sale recorded!') + _crMsg) + (_taW ? '<br><br>' + _taW : ''));
             }
         }
 
@@ -22399,6 +22438,9 @@
                 return m ? parseInt(m[1], 10) : NaN;
             };
             items.sort((a, b) => {
+                // Track B: bills that also go to Track A borrow Track A's number (e.g. 394 while B's own
+                // sequence is at 414), so number order would bury them. B is listed strictly newest-first by time.
+                if (currentInvTrack === 'B') return new Date(b.timestamp || 0) - new Date(a.timestamp || 0);
                 const na = _histNum(a), nb = _histNum(b);
                 if (!isNaN(na) && !isNaN(nb) && na !== nb) return nb - na;
                 return new Date(b.timestamp || 0) - new Date(a.timestamp || 0);
@@ -22664,6 +22706,9 @@
                 return m ? parseInt(m[1], 10) : NaN;
             };
             items.sort((a, b) => {
+                // Track B: bills that also go to Track A borrow Track A's number (e.g. 394 while B's own
+                // sequence is at 414), so number order would bury them. B is listed strictly newest-first by time.
+                if (currentInvTrack === 'B') return new Date(b.timestamp || 0) - new Date(a.timestamp || 0);
                 const na = _histNum(a), nb = _histNum(b);
                 if (!isNaN(na) && !isNaN(nb) && na !== nb) return nb - na;
                 return new Date(b.timestamp || 0) - new Date(a.timestamp || 0);
