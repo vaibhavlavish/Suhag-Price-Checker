@@ -16850,7 +16850,7 @@
 
             // Summary cards
             const totalSales    = ledgerEntries.filter(e => e.type === 'sale').reduce((s,e) => s + e.amount, 0);
-            const totalIn       = ledgerEntries.filter(e => e.type === 'in').reduce((s,e) => s + e.amount, 0);
+            const totalIn       = ledgerEntries.filter(e => e.type === 'in' && !_isOpeningEntry(e)).reduce((s,e) => s + e.amount, 0);   // opening balance is not income
             const totalExpense  = ledgerEntries.filter(e => e.type === 'expense').reduce((s,e) => s + e.amount, 0);
 
             document.getElementById('ledger-summary-cards').innerHTML = `
@@ -17639,8 +17639,11 @@
         const ACCT_BUILTIN_CATS = [
             { id: 'cat_supplier', name: 'Supplier',     dir: 'out', system: 'supplier' },
             { id: 'cat_expense',  name: 'Expense',      dir: 'out' },
-            { id: 'cat_oldjewellery', name: 'Customer', dir: 'out' }   // accounts: "Old Jewellery" (weight/rate dialog -> Purchase Manager purchase) and "Returns" (plain entry)
+            { id: 'cat_oldjewellery', name: 'Customer', dir: 'out' },   // accounts: "Old Jewellery" (weight/rate dialog -> Purchase Manager purchase) and "Returns" (plain entry)
+            { id: 'cat_opening', name: 'Opening balance', dir: 'in', system: 'opening' }   // one built-in account; counts in the POS cash balance, never in the Purchase Manager report
         ];
+        const ACCT_OPENING = { id: 'acct_opening', name: 'Opening balance', categoryId: 'cat_opening', isOpening: true };
+        function _isOpeningEntry(e) { return !!e && (e.categoryId === 'cat_opening' || e.accountId === 'acct_opening'); }
         // Old default category — no longer offered for new accounts, but kept visible
         // while it still holds accounts so existing "money in" accounts keep working.
         const ACCT_LEGACY_INCOME = { id: 'cat_income', name: 'Other Income', dir: 'in', legacy: true };
@@ -17778,6 +17781,7 @@
             return [...ACCT_BUILTIN_CATS, ...legacy, ...acctCustomCats];
         }
         function _acctActiveIn(catId) {
+            if (catId === 'cat_opening') return [ACCT_OPENING];
             if (catId === 'cat_supplier') {
                 // Suppliers are the Purchase Manager's parties (shared node) — one list for both apps.
                 const names = new Set(pmParties.map(x => (x.name || '').toLowerCase()));
@@ -17837,6 +17841,7 @@
             if (creating) { _renderAcctCreate(); return; }
             let html = '';
             _acctAllCats().forEach(c => {
+                if (c.system === 'opening') return;   // built-in, fixed account: nothing to rename or remove
                 const list = _acctActiveIn(c.id);
                 if (!list.length) return;
                 const open = !!_acctOpenCats[c.id];
@@ -17866,7 +17871,7 @@
         function _renderAcctCreate() {
             const box = document.getElementById('acct-cat-chips'); if (!box) return;
             if (!_acctAllCats().some(c => c.id === _acctSelCat)) _acctSelCat = ACCT_BUILTIN_CATS[0].id;
-            box.innerHTML = _acctAllCats().map(c => {
+            box.innerHTML = _acctAllCats().filter(c => c.system !== 'opening').map(c => {
                 const sel = c.id === _acctSelCat;
                 const canDelete = !c.legacy && !ACCT_BUILTIN_CATS.some(b => b.id === c.id) && !_acctActiveIn(c.id).length;
                 return `<div style="display:inline-flex; align-items:stretch; margin:0 6px 6px 0;">
@@ -17887,7 +17892,7 @@
             const name = (inp.value || '').trim();
             if (!name) { showCustomAlert('Enter the account name.'); return; }
             const cat = _acctAllCats().find(c => c.id === _acctSelCat);
-            if (!cat) { showCustomAlert('Choose a category first.'); return; }
+            if (!cat || cat.system === 'opening') { showCustomAlert('Choose a category first.'); return; }
             if (_acctActiveIn(cat.id).some(a => (a.name || '').toLowerCase() === name.toLowerCase())) { showCustomAlert('That account already exists in this category.'); return; }
             const id = crypto.randomUUID();
             if (cat.id === 'cat_supplier') {
@@ -18028,7 +18033,7 @@
             const dir = _ledgerEntryType === 'in' ? 'in' : 'out';
             const cur = document.getElementById('ledger-entry-account').value;
             // Order: Old Jewellery first, other categories next, Supplier last (collapsed).
-            const rank = c => c.id === 'cat_oldjewellery' ? 0 : c.id === 'cat_supplier' ? 2 : 1;
+            const rank = c => c.id === 'cat_oldjewellery' ? 0 : c.id === 'cat_supplier' ? 2 : c.id === 'cat_opening' ? 3 : 1;
             const cats = _acctAllCats().filter(c => c.dir === dir).sort((a, b) => rank(a) - rank(b));
             const tile = a => `<button onclick="pickAcct('${a.id}')" style="background:${a.id === cur ? '#fff4d6' : '#f7f7f5'}; color:#222; border:1.5px solid ${a.id === cur ? '#b8860b' : '#e0e0da'}; border-radius:12px; padding:12px 4px; margin:0; text-align:center; box-shadow:none; width:100%; font-size:13px; font-weight:700; line-height:1.2; word-break:break-word; min-width:0;">${_ciEsc(a.name)}</button>`;
             const head = c => `<div style="grid-column:1/-1; font-size:11px; font-weight:800; letter-spacing:.06em; color:#888; text-transform:uppercase; margin:6px 0 0;">${_ciEsc(c.name)}</div>`;
