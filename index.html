@@ -17,7 +17,7 @@
     <script type="module">
         // Import the functions you need from the Firebase SDKs
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getDatabase, ref, set, update, remove, onValue, get, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+        import { getDatabase, ref, set, update, remove, onValue, get, runTransaction, query, orderByValue, startAt, limitToLast, onChildAdded, onChildChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
         import { getStorage, ref as storageRef, deleteObject, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
         import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
@@ -51,6 +51,9 @@
         window.dbOnValue = onValue;
         window.dbGet = get;
         window.dbRunTransaction = runTransaction;
+        // read-only helpers for the changes-only tag sync
+        window.dbQuery = query; window.dbOrderByValue = orderByValue; window.dbStartAt = startAt; window.dbLimitToLast = limitToLast;
+        window.dbOnChildAdded = onChildAdded; window.dbOnChildChanged = onChildChanged;
         // Auth — same window-bridging pattern as the Database/Storage functions
         // above, since the main app logic is a plain (non-module) script and
         // can't import these directly.
@@ -3651,6 +3654,10 @@
             if (!matching.length) { showCustomAlert('No invoices found in this range.'); return; }
             if (matching.some(inv => !inv.id)) { showCustomAlert('Some invoices in this range have no ID and cannot be deleted safely. Nothing was deleted.'); return; }
 
+            // Sold tags: they must be removed from the Tag Generator (and remembered as issued) BEFORE their invoices go
+            const _soldPlan = _tgSoldPlan(matching, { includeOther: true });
+            if (_soldPlan.blocked) { showCustomAlert(_soldPlan.blocked); return; }
+
             // Bill-number guard (Track A, non-draft — same rule as _invHighestInTrack)
             const prefix = invoiceSettings.invPrefix || 'SJ-';
             const numOf = i => (i.track === 'A' && !i.draft && i.billNo && i.billNo.startsWith(prefix)) ? parseInt(i.billNo.slice(prefix.length), 10) : NaN;
@@ -3686,10 +3693,12 @@
             showCustomConfirm(
                 `Backup <strong>${fileName}</strong> was just downloaded. Check it saved, then confirm.<br><br>` +
                 `Delete <strong>${matching.length}</strong> invoice(s) from <strong>${fromVal}</strong> to <strong>${toVal}</strong> ` +
-                `(${nA} Track A, ${nOther} other, ${nDraft} draft)?` + guardNote +
+                `(${nA} Track A, ${nOther} other, ${nDraft} draft)?` + guardNote + _tgSoldPlanNote(_soldPlan) +
                 `<br><br>Ledger, products and settings are NOT touched. This cannot be undone.`,
                 'Confirm Delete Range',
-                () => {
+                async () => {
+                    try { await _tgRetireSoldTags(_soldPlan); }
+                    catch (e) { showCustomAlert('The sold tags could not be removed from the Tag Generator (' + ((e && e.message) || e) + '). Nothing was deleted.'); return; }
                     const update = {};
                     matching.forEach(inv => { update[`jewelryData/invoiceHistory/${inv.id}`] = null; });
                     if (newStart) update['jewelryData/config/invBillStartNumber'] = newStart;
@@ -5344,22 +5353,197 @@
                 if (stockCalcMetal && sc && sc.style.display !== 'none' && typeof renderStockCalc === 'function') renderStockCalc();
             } catch (e) { console.warn('[TG] live stock refresh failed', e); }
         }
+        /* ===== SOLD TAGS MUST LEAVE THE TAG GENERATOR BEFORE THEIR INVOICES ARE DELETED =====
+           The POS knows a tag is sold only from the invoices (and the issued list). Once those invoices are deleted the evidence is gone and the
+           tag would come back into stock - in the POS and in the Tag Generator. So, first: (1) the sold tags are recorded as issued in the cloud
+           (read by every device), (2) the ones still live in the Tag Generator are archived there (number stays blocked, same as Adjust Tags). */
+        function _tgSoldPlan(invs, opts) {
+            opts = opts || {};
+            const codes = new Set();
+            (invs || []).forEach(inv => { if (!inv || inv.draft) return; (inv.items || []).forEach(i => { if (i && i.barcode) codes.add(String(i.barcode).trim().toUpperCase()); }); });
+            const plan = { tgKeys: [], issue: [], other: 0, blocked: '' };
+            if (!codes.size) return plan;
+            if (!window._tgLoaded) { plan.blocked = 'The Tag Generator tags have not loaded yet, so the sold tags cannot be checked. Wait a moment and try again. Nothing was deleted.'; return plan; }
+            let ev; try { ev = _mmiCollectGoneTags(); } catch (e) { plan.blocked = 'Could not check which tags were sold (' + ((e && e.message) || e) + '). Nothing was deleted.'; return plan; }
+            const T = window._tgTags || {}, issued = window._issuedBarcodes || {}, seen = new Set();
+            for (const k in T) {
+                const t = T[k]; if (!t) continue;
+                const no = String(t.tagNo || k).trim().toUpperCase();
+                if (!codes.has(no)) continue;
+                const e = ev[no]; if (!e) continue;                 // returned / held for an installment plan: not gone
+                if (t.ts && +t.ts > e.last) continue;               // tag made AFTER that sale = a reused number, not the sold item
+                seen.add(no);
+                if (!issued[no]) plan.issue.push(no);
+                if (t.status !== 'archived') plan.tgKeys.push(k);
+            }
+            if (opts.includeOther) { // old (non Tag Generator) stock items sold in these invoices would also reappear as stock
+                codes.forEach(no => {
+                    if (seen.has(no) || !ev[no] || issued[no]) return;
+                    if (typeof productData !== 'undefined' && productData[no] && !_tgIsTg(productData[no])) { plan.issue.push(no); plan.other++; }
+                });
+            }
+            return plan;
+        }
+        function _tgSoldPlanNote(plan) {
+            if (!plan || (!plan.tgKeys.length && !plan.issue.length)) return '';
+            return '<br><br><strong>' + plan.tgKeys.length + '</strong> sold tag(s) will be removed from the Tag Generator first (archived; their numbers stay blocked)' +
+                (plan.other ? ' and <strong>' + plan.other + '</strong> older sold stock item(s) will be marked as issued' : '') +
+                ', so they do not come back into stock once these invoices are gone.';
+        }
+        async function _tgRetireSoldTags(plan) {
+            if (!plan || (!plan.tgKeys.length && !plan.issue.length)) return;
+            if (!window._writeAllowed || !navigator.onLine || !window.dbSafeUpdate) throw new Error('offline or not allowed to save');
+            if (plan.issue.length) {
+                const iss = window._issuedBarcodes || (window._issuedBarcodes = {}), added = [], _ts = Date.now(), _day = new Date().toISOString().slice(0, 10);
+                plan.issue.forEach(bc => { if (!iss[bc]) { iss[bc] = { reason: 'Other', note: 'Sold - invoices deleted', date: _day, ts: _ts }; added.push(bc); } });
+                try { await window.dbSafeUpdate({ 'jewelryData/config/issuedBarcodes': iss }); }
+                catch (e) { added.forEach(bc => delete iss[bc]); throw e; }
+            }
+            for (let i = 0; i < plan.tgKeys.length; i += 200) {
+                const b = {};
+                plan.tgKeys.slice(i, i + 200).forEach(k => { b['tagsoft/tags/' + k + '/status'] = 'archived'; b['tagsoft/tagChanges/' + k] = { '.sv': 'timestamp' }; });
+                await window.dbSafeUpdate(b);
+            }
+            if (plan.tgKeys.length) _tgForget(plan.tgKeys);
+        }
+        /* ===== CHANGES-ONLY TAG SYNC =====
+           Tag Generator v4+ stamps every tag write in tagsoft/tagChanges/<tagNo> (server time). Instead of downloading ALL tags on every open,
+           this device keeps a copy of the tags in IndexedDB and fetches only the tags stamped after its last sync, then keeps listening for new stamps.
+           Safety nets: all tags are reloaded once a day, when tagsoft/tagsEpoch changes (a whole node was replaced), when a very large batch changed,
+           after repeated errors, and on the "Reload all tags" button. If anything is unavailable (old Tag Generator copy, rules, errors) it falls back to
+           the old full listener. */
+        const TG_CACHE_KEY = 'tgTagsCache2', TG_CACHE_VER = 1, TG_FULL_EVERY_MS = 24 * 3600 * 1000, TG_MIN_VER = 4, TG_FULL_IF_OVER = 1500;
+        const _tgS = { epoch: 0, lastSync: 0, fullAt: 0, pend: new Map(), timer: null, busy: false, saveT: null, fails: 0, needFull: false, unsubs: [], maint: null };
+        function _tgNote(msg) { const el = document.getElementById('tg-sync-note'); if (el) el.textContent = msg || ''; }
+        function _tgSaveCache() {
+            clearTimeout(_tgS.saveT);
+            _tgS.saveT = setTimeout(() => { try { _idbSet(FULL_CACHE_STORE, TG_CACHE_KEY, { v: TG_CACHE_VER, tags: window._tgTags || {}, lastSync: _tgS.lastSync, epoch: _tgS.epoch, fullAt: _tgS.fullAt }).catch(e => console.warn('[TG] tag copy not saved', e)); } catch (e) {} }, 3000);
+        }
+        function _tgStopDelta() {
+            _tgS.unsubs.forEach(f => { try { f(); } catch (e) {} }); _tgS.unsubs = [];
+            clearTimeout(_tgS.timer); clearInterval(_tgS.maint); _tgS.maint = null;
+        }
+        async function _tgFullLoad() {
+            const ref = p => window.dbRef(window.firebaseDB, p);
+            const epoch = +((await window.dbGet(ref('tagsoft/tagsEpoch'))).val()) || 0;
+            let mark = 0; // newest change stamp BEFORE downloading: a change stamped later is re-checked afterwards, so nothing can slip through
+            (await window.dbGet(window.dbQuery(ref('tagsoft/tagChanges'), window.dbOrderByValue(), window.dbLimitToLast(1)))).forEach(c => { mark = +c.val() || 0; });
+            const snap = await window.dbGet(ref('tagsoft/tags'));
+            _tgOnTags(snap.val());
+            _tgS.lastSync = mark; _tgS.epoch = epoch; _tgS.fullAt = Date.now();
+            _tgSaveCache();
+            _tgNote('Tags: changes-only sync · all tags loaded ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+        }
+        async function _tgFullReload() { // for callers outside a batch (button, daily timer, epoch change)
+            if (_tgS.busy) { _tgS.needFull = true; return; }
+            _tgS.busy = true;
+            try { await _tgFullLoad(); _tgS.needFull = false; }
+            catch (e) { _tgS.needFull = true; console.warn('[TG] full tag reload failed', e); throw e; }
+            finally { _tgS.busy = false; if (_tgS.pend.size && !_tgS.timer) _tgS.timer = setTimeout(_tgFlush, 400); }
+        }
+        window.tgFullResync = async function () {
+            if (!navigator.onLine) { showCustomAlert('No internet connection.'); return; }
+            if (_tgLegacyOn) { showCustomAlert('Tags are using the full live listener already; they are always up to date.'); return; }
+            try { await _tgFullReload(); showCustomAlert('All tags reloaded.'); } catch (e) { showCustomAlert('Could not reload the tags: ' + ((e && e.message) || e)); }
+        };
+        function _tgQueue(key, ts) {
+            if (!(_tgS.pend.get(key) >= ts)) _tgS.pend.set(key, ts);
+            clearTimeout(_tgS.timer); _tgS.timer = setTimeout(_tgFlush, 400);
+        }
+        async function _tgFlush() {
+            _tgS.timer = null;
+            if (!_tgS.pend.size) return;
+            if (_tgS.busy) { _tgS.timer = setTimeout(_tgFlush, 400); return; }
+            _tgS.busy = true;
+            const batch = _tgS.pend; _tgS.pend = new Map();
+            try {
+                if (batch.size > TG_FULL_IF_OVER) { await _tgFullLoad(); } // that many changed: one full read is cheaper than that many single reads
+                else {
+                    const tags = Object.assign({}, window._tgTags || {}), keys = Array.from(batch.keys());
+                    for (let i = 0; i < keys.length; i += 40) {
+                        const chunk = keys.slice(i, i + 40);
+                        const snaps = await Promise.all(chunk.map(k => window.dbGet(window.dbRef(window.firebaseDB, 'tagsoft/tags/' + k))));
+                        snaps.forEach((sn, j) => { const v = sn.val(); if (v === null || v === undefined) delete tags[chunk[j]]; else tags[chunk[j]] = v; });
+                    }
+                    _tgOnTags(tags);
+                    let mx = 0; batch.forEach(ts => { if (ts > mx) mx = ts; });
+                    if (mx - 10000 > _tgS.lastSync) _tgS.lastSync = mx - 10000; // 10 s margin: this device's own writes arrive with an estimated server time
+                    _tgSaveCache();
+                }
+                _tgS.fails = 0;
+            } catch (e) {
+                console.warn('[TG] tag update failed, will retry', e);
+                batch.forEach((ts, k) => { if (!(_tgS.pend.get(k) >= ts)) _tgS.pend.set(k, ts); });
+                _tgS.fails++;
+                if (_tgS.fails >= 4) { _tgS.pend.clear(); _tgS.fails = 0; try { await _tgFullLoad(); } catch (e2) { _tgS.needFull = true; console.warn('[TG] full reload failed', e2); } }
+                else _tgS.timer = setTimeout(_tgFlush, 2000 * _tgS.fails);
+            } finally { _tgS.busy = false; if (_tgS.pend.size && !_tgS.timer) _tgS.timer = setTimeout(_tgFlush, 400); }
+        }
+        async function _tgDeltaStart() {
+            const need = ['dbQuery', 'dbOrderByValue', 'dbStartAt', 'dbLimitToLast', 'dbOnChildAdded', 'dbOnChildChanged', 'dbGet', 'dbOnValue'];
+            if (need.some(n => typeof window[n] !== 'function')) throw new Error('Firebase query helpers missing');
+            const ref = p => window.dbRef(window.firebaseDB, p);
+            // only when Tag Generator v4+ has been opened once: older copies never write the change log, so their edits would be missed
+            const mv = +((await window.dbGet(ref('tagsoft/appMeta/minVer'))).val()) || 0;
+            if (mv < TG_MIN_VER) { _tgNote('Tags: full live sync (open the new Tag Generator once to switch to changes-only)'); _tgLegacyListen(); return; }
+            let epoch = 0, online = true;
+            try { epoch = +((await window.dbGet(ref('tagsoft/tagsEpoch'))).val()) || 0; } catch (e) { online = false; }
+            let cache = null; try { cache = await _idbGet(FULL_CACHE_STORE, TG_CACHE_KEY); } catch (e) {}
+            const okCache = !!(cache && cache.v === TG_CACHE_VER && cache.tags && typeof cache.tags === 'object');
+            if (okCache && (!online || (cache.epoch === epoch && (Date.now() - (+cache.fullAt || 0)) < TG_FULL_EVERY_MS))) {
+                _tgS.lastSync = +cache.lastSync || 0; _tgS.epoch = +cache.epoch || 0; _tgS.fullAt = +cache.fullAt || 0;
+                if (online) { // bring the saved copy up to date BEFORE it is used, so no stale tag price is ever shown
+                    const keys = []; let mx = 0;
+                    (await window.dbGet(window.dbQuery(ref('tagsoft/tagChanges'), window.dbOrderByValue(), window.dbStartAt(_tgS.lastSync)))).forEach(c => { keys.push(c.key); if ((+c.val() || 0) > mx) mx = +c.val() || 0; });
+                    if (keys.length > TG_FULL_IF_OVER) { await _tgFullLoad(); }
+                    else {
+                        const merged = Object.assign({}, cache.tags);
+                        for (let i = 0; i < keys.length; i += 40) {
+                            const chunk = keys.slice(i, i + 40);
+                            const snaps = await Promise.all(chunk.map(k => window.dbGet(window.dbRef(window.firebaseDB, 'tagsoft/tags/' + k))));
+                            snaps.forEach((sn, j) => { const v = sn.val(); if (v === null || v === undefined) delete merged[chunk[j]]; else merged[chunk[j]] = v; });
+                        }
+                        _tgOnTags(merged);
+                        if (mx - 10000 > _tgS.lastSync) _tgS.lastSync = mx - 10000;
+                        _tgSaveCache();
+                    }
+                } else { _tgOnTags(cache.tags); }
+                _tgNote('Tags: changes-only sync · started from the saved copy');
+            } else {
+                if (!online) throw new Error('offline and no saved tag copy');
+                await _tgFullLoad();
+            }
+            const q = window.dbQuery(ref('tagsoft/tagChanges'), window.dbOrderByValue(), window.dbStartAt(_tgS.lastSync));
+            const onEv = (sn) => _tgQueue(sn.key, +sn.val() || 0);
+            const onErr = (err) => { console.warn('[TG] change log listener failed, using the full listener', err); _tgStopDelta(); _tgLegacyListen(); };
+            _tgS.unsubs.push(window.dbOnChildAdded(q, onEv, onErr), window.dbOnChildChanged(q, onEv, onErr));
+            _tgS.unsubs.push(window.dbOnValue(ref('tagsoft/tagsEpoch'), (sn) => { const e = +sn.val() || 0; if (_tgS.fullAt && e !== _tgS.epoch) _tgFullReload().catch(() => {}); }, () => {}));
+            _tgS.maint = setInterval(() => {
+                try { if (!navigator.onLine || _tgS.busy) return; if (_tgS.needFull || (Date.now() - _tgS.fullAt) > TG_FULL_EVERY_MS) _tgFullReload().catch(() => {}); } catch (e) {}
+            }, 5 * 60 * 1000);
+        }
         async function startTgSync() {
             if (_tgStarted) return;
             if (!window.dbOnValue || !window.firebaseDB || !window.dbRef) { setTimeout(startTgSync, 1000); return; }
             _tgStarted = true;
             try { const k = await _idbGet(FULL_CACHE_STORE, 'tgKnownTags'); if (k && typeof k === 'object') { _tgKnown = k; for (const no in k) _tgKnownStr[no] = JSON.stringify(k[no]); _tgMerge(); } } catch (e) { console.warn('[TG] safety copy not read', e); }
-            window.dbOnValue(window.dbRef(window.firebaseDB, 'tagsoft/tags'), (snap) => {
-                window._tgTags = snap.val() || {};
-                window._tgLoaded = true;
-                try { if (localStorage.getItem(TG_SEEN_KEY) === null) { const T0 = window._tgTags; localStorage.setItem(TG_SEEN_KEY, String(_tgLiveKeys().reduce((m, k) => Math.max(m, +T0[k].ts || 0), 0))); } } catch (e) {} // first run on this device: start from today's tags, no pop-up for old ones
-                _tgUpdateKnown();
-                _tgMerge();
-                _tgLiveRefresh(_tgChangedKeys());
-                _tgRefreshLabel();
-                _tgNewPopup();
-                _tgGoneSoon();
-            }, (err) => { console.warn('[TG] tag listener failed', err); window._tgError = String((err && err.message) || err); });
+            try { await _tgDeltaStart(); } catch (e) { console.warn('[TG] changes-only tag sync not used, using the full listener', e); _tgStopDelta(); _tgLegacyListen(); }
+        }
+        function _tgOnTags(val) {
+            window._tgTags = val || {};
+            window._tgLoaded = true;
+            try { if (localStorage.getItem(TG_SEEN_KEY) === null) { const T0 = window._tgTags; localStorage.setItem(TG_SEEN_KEY, String(_tgLiveKeys().reduce((m, k) => Math.max(m, +T0[k].ts || 0), 0))); } } catch (e) {} // first run on this device: start from today's tags, no pop-up for old ones
+            _tgUpdateKnown();
+            _tgMerge();
+            _tgLiveRefresh(_tgChangedKeys());
+            _tgRefreshLabel();
+            _tgNewPopup();
+            _tgGoneSoon();
+        }
+        let _tgLegacyOn = false;
+        function _tgLegacyListen() { // the old way: one live listener on ALL tags (full download on every open)
+            if (_tgLegacyOn) return; _tgLegacyOn = true;
+            window.dbOnValue(window.dbRef(window.firebaseDB, 'tagsoft/tags'), (snap) => { _tgOnTags(snap.val()); }, (err) => { console.warn('[TG] tag listener failed', err); window._tgError = String((err && err.message) || err); });
         }
 
         /* ---- Tag Generator panel (Invoice Settings > MMI Link, Track B) ---- */
@@ -5418,7 +5602,7 @@
             if (!checkPin()) return;
             showCustomConfirm('Remove tag <b>' + _tgEsc(no) + '</b> ' + _tgEsc(t.name || t.item || '') + ' (' + _tgNum(t.gw).toFixed(3) + ' g)?<br><span style="font-size:12px;">It disappears from the tag generator and the POS. The number stays blocked and is never reused.</span>', 'Remove tag', async () => {
                 try {
-                    await window.dbSafeUpdate({ ['tagsoft/tags/' + key + '/status']: 'archived' });
+                    await window.dbSafeUpdate({ ['tagsoft/tags/' + key + '/status']: 'archived', ['tagsoft/tagChanges/' + key]: { '.sv': 'timestamp' } });
                     _tgForget([key]);
                     _tgSay('Tag ' + no + ' removed.', '#2E7D32');
                 } catch (e) { showCustomAlert('Remove failed: ' + _tgEsc(e && e.message ? e.message : e)); }
@@ -5586,7 +5770,7 @@
             try {
                 for (let i = 0; i < ks.length; i += 400) {
                     const b = {};
-                    ks.slice(i, i + 400).forEach(k => { b['tagsoft/tags/' + k + '/status'] = 'archived'; });
+                    ks.slice(i, i + 400).forEach(k => { b['tagsoft/tags/' + k + '/status'] = 'archived'; b['tagsoft/tagChanges/' + k] = { '.sv': 'timestamp' }; });
                     await window.dbSafeUpdate(b);
                 }
                 _tgForget(ks);
@@ -6318,17 +6502,23 @@
                 return;
             }
             showCustomConfirm(
-                'This will first download a backup, then permanently delete Bill History, Invoice History, Cash Ledger entries, and Products from the cloud.<br><br><strong>⚠️ The backup does NOT include Products (stock). Re-upload your product list afterwards.</strong><br><br>Rates, presets, profiles, reminders, and all other settings are NOT touched by this.<br><br><strong>⚠️ The backup does NOT include Cash Ledger entries. Ledger data will be lost forever and cannot be recovered.</strong><br><br>Make sure the backup download completes before continuing. This cannot be undone. Proceed?',
+                'This will first download a backup, then permanently delete Bill History, Invoice History, Cash Ledger entries, and Products from the cloud.<br><br><strong>⚠️ The backup does NOT include Products (stock). Re-upload your product list afterwards.</strong><br><br>Rates, presets, profiles, reminders, and all other settings are NOT touched by this.<br><br><strong>⚠️ The backup does NOT include Cash Ledger entries. Ledger data will be lost forever and cannot be recovered.</strong><br><br>Tags sold in these bills and invoices will also be removed from the Tag Generator (archived; their numbers stay blocked) so they do not come back into stock.<br><br>Make sure the backup download completes before continuing. This cannot be undone. Proceed?',
                 'Confirm Reset',
                 () => {
                     downloadBackup();
                     // Small delay so the browser has time to start/finish the file
                     // download before we touch the cloud data.
-                    setTimeout(() => {
+                    setTimeout(async () => {
                         if (!window.dbRemove || !window.firebaseDB || !window._writeAllowed) {
                             showCustomAlert('Firebase not ready. Try again in a moment.');
                             return;
                         }
+                        // sold tags leave the Tag Generator BEFORE the bills/invoices that prove they were sold are removed
+                        try {
+                            const _plan = _tgSoldPlan([].concat(billHistory || [], invoiceHistory || []), { includeOther: false });
+                            if (_plan.blocked) { showCustomAlert(_plan.blocked); return; }
+                            await _tgRetireSoldTags(_plan);
+                        } catch (e) { showCustomAlert('The sold tags could not be removed from the Tag Generator (' + ((e && e.message) || e) + '). Nothing was deleted.'); return; }
                         // Must use remove() — not update(null) — to fully delete parent nodes in Firebase RTDB.
                         // Deliberately narrow: only transaction-history-style nodes plus
                         // products. Everything else (config/settings, profiles/presets,
@@ -25273,6 +25463,7 @@
         <div id="tg-panel" style="background:#fdf6f0; border:1px solid #E0A878; border-radius:10px; padding:12px; margin:0;">
             <div style="font-weight:800; font-size:14px; margin-bottom:2px;">🏷️ Tag Generator link</div>
             <div id="tg-count-status" style="font-size:12px; color:#666; margin-bottom:8px;">Loading tags…</div>
+            <div style="font-size:11px; color:#888; margin-bottom:8px;"><span id="tg-sync-note"></span> <button type="button" onclick="tgFullResync()" style="padding:3px 8px; font-size:11px; border:1px solid #bbb; background:#fff; border-radius:6px; cursor:pointer; margin:0 0 0 6px;">Reload all tags</button></div>
             <button onclick="tgSync()" style="background:#2E7D32; color:#fff; border:none; border-radius:8px; padding:11px; font-size:14px; font-weight:800; cursor:pointer; width:100%; margin:0 0 8px;">🔄 Sync</button>
             <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px; font-size:12.5px; color:#444;">
                 Remove tags sold/issued <b>before</b> <input type="date" id="tg-before" style="padding:5px; margin:0;">
