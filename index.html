@@ -2454,14 +2454,17 @@
     </div>
 
     <div id="custom-items-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:1500; align-items:center; justify-content:center;">
-        <div style="background:white; border-radius:16px; margin:16px; max-width:400px; width:100%; max-height:88vh; display:flex; flex-direction:column; padding:18px;">
+        <div style="background:white; border-radius:16px; margin:12px; max-width:480px; width:100%; max-height:94vh; display:flex; flex-direction:column; padding:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                <h4 style="margin:0; font-size:16px;">Custom Items</h4>
+                <h4 style="margin:0; font-size:17px;">Custom Items</h4>
                 <button onclick="document.getElementById('custom-items-modal').style.display='none';" style="background:#eee; border:none; border-radius:8px; padding:7px 12px; font-size:13px; font-weight:700; width:auto; margin:0;">✕</button>
             </div>
             <p style="font-size:12px; color:#666; margin:0 0 10px 0;">Fixed-price items with no barcode (price includes tax). Double-tap the SUHAG JEWELLERS name on the main screen for a quick list. (Admin PIN required to delete)</p>
             <button onclick="openCustomItemForm()" style="background:#4CAF50; width:100%; margin:0 0 10px 0;">➕ Add Custom Item</button>
-            <div id="custom-items-list" style="overflow-y:auto; flex:1;"></div>
+            <input type="search" id="custom-items-search" placeholder="🔍 Search name, category or price…" oninput="renderCustomItemsList()" autocomplete="off" style="width:100%; margin:0 0 8px 0; padding:12px 14px; font-size:16px; border:2px solid #d8d8d0; border-radius:12px; box-sizing:border-box;">
+            <div id="custom-items-chips" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:4px;"></div>
+            <div id="custom-items-meta" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;"></div>
+            <div id="custom-items-list" style="overflow-y:auto; flex:1; -webkit-overflow-scrolling:touch;"></div>
         </div>
     </div>
 
@@ -2498,13 +2501,15 @@
     </div>
 
     <div id="custom-quick-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:1500; align-items:flex-end; justify-content:center;" onclick="if(event.target===this) closeCustomQuickList()">
-        <div style="background:white; border-radius:20px 20px 0 0; width:100%; max-width:520px; padding:18px 16px 28px; max-height:72vh; display:flex; flex-direction:column;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <div style="font-size:15px; font-weight:800;">Custom Items</div>
+        <div style="background:white; border-radius:20px 20px 0 0; width:100%; max-width:600px; padding:16px 14px 22px; height:90vh; max-height:90vh; display:flex; flex-direction:column;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <div style="font-size:17px; font-weight:800;">Custom Items</div>
                 <button onclick="closeCustomQuickList()" style="background:none; border:none; font-size:22px; color:#aaa; cursor:pointer; padding:0; line-height:1; width:auto; margin:0; box-shadow:none;">&#x2715;</button>
             </div>
-            <input type="search" id="custom-quick-search" placeholder="🔍 Search custom items…" oninput="renderCustomQuickList()" autocomplete="off" style="width:100%; margin:0 0 10px 0; padding:10px 12px; font-size:14px; border:1.5px solid #ddd; border-radius:10px; box-sizing:border-box;">
-            <div id="custom-quick-list" style="overflow-y:auto; flex:1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-content:start;"></div>
+            <input type="search" id="custom-quick-search" placeholder="🔍 Search name, category or price…" oninput="renderCustomQuickList()" autocomplete="off" style="width:100%; margin:0 0 8px 0; padding:12px 14px; font-size:16px; border:2px solid #d8d8d0; border-radius:12px; box-sizing:border-box;">
+            <div id="custom-quick-chips" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:4px;"></div>
+            <div id="custom-quick-meta" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"></div>
+            <div id="custom-quick-list" style="overflow-y:auto; flex:1; -webkit-overflow-scrolling:touch; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; align-content:start;"></div>
         </div>
     </div>
 
@@ -9054,6 +9059,67 @@
             groups.push(none);
             return groups.filter(g => g.items.length);
         }
+        // ── Custom items: look & find helpers (colour per category, search, filter chips, sort) ──
+        const CI_COLORS = {
+            gold:   { bg: '#FFF6D8', bd: '#E0B73A', fg: '#7a5800' },
+            silver: { bg: '#EDF1F5', bd: '#9AA7B5', fg: '#3f4f63' },
+            '1g':   { bg: '#F3E8FA', bd: '#B07CD0', fg: '#6a2c91' },
+            '':     { bg: '#F4F4F1', bd: '#C9C9C2', fg: '#666' }
+        };
+        function ciCol(it) { return CI_COLORS[ciCatKey(it)] || CI_COLORS['']; }
+        let _ciMgrCat = '*', _ciQuickCat = '*', _ciMgrSort = 'price', _ciQuickSort = 'price';
+        function ciPrice(n) { return '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        function ciWeights(it) {
+            if (!(it.grossWeight > 0 || it.netWeight > 0)) return '';
+            return (it.grossWeight > 0 ? 'Gr ' + it.grossWeight.toFixed(3) + 'g' : '') + (it.grossWeight > 0 && it.netWeight > 0 ? ' · ' : '') + (it.netWeight > 0 ? 'Nt ' + it.netWeight.toFixed(3) + 'g' : '');
+        }
+        // Every typed word must match the name, category or price (so "gold 1500" or "coin 10" both work)
+        function ciFilter(list, term, cat, sort) {
+            const words = (term || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+            let out = list.filter(it => {
+                if (cat !== '*' && ciCatKey(it) !== cat) return false;
+                if (!words.length) return true;
+                const hay = (it.name + ' ' + ciCatLabel(ciCatKey(it)) + ' ' + Number(it.price) + ' ' + Number(it.price).toFixed(2)).toLowerCase();
+                return words.every(w => hay.includes(w));
+            });
+            out = out.slice().sort(sort === 'name'
+                ? (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+                : (a, b) => (a.price - b.price) || a.name.localeCompare(b.name));
+            return out;
+        }
+        function ciHl(name, term) {
+            const esc = _ciEsc(name);
+            const words = (term || '').trim().split(/\s+/).filter(Boolean).map(w => _ciEsc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+            if (!words.length) return esc;
+            return esc.replace(new RegExp('(' + words.join('|') + ')', 'gi'), '<mark style="background:#ffe066; color:inherit; border-radius:3px; padding:0 1px;">$1</mark>');
+        }
+        // chips: All + each category that has items, with counts; which = 'mgr' | 'quick'
+        function ciChipsHtml(all, active, which) {
+            const chip = (key, label, n, col) => {
+                const on = active === key;
+                return `<button type="button" onclick="ciSetCat('${which}','${key}')" style="width:auto; margin:0; padding:8px 14px; font-size:14px; font-weight:800; border-radius:20px; box-shadow:none; white-space:nowrap; border:2px solid ${col.bd}; background:${on ? col.bd : col.bg}; color:${on ? '#fff' : col.fg};">${label} <span style="font-weight:600; opacity:.85;">${n}</span></button>`;
+            };
+            let h = chip('*', 'All', all.length, { bg: '#fff', bd: '#555', fg: '#333' });
+            CI_CATS.forEach(c => { const n = all.filter(it => ciCatKey(it) === c.key).length; if (n) h += chip(c.key, c.label, n, CI_COLORS[c.key]); });
+            const nn = all.filter(it => !ciCatKey(it)).length;
+            if (nn) h += chip('', 'Other', nn, CI_COLORS['']);
+            return h;
+        }
+        function ciSetCat(which, key) {
+            if (which === 'mgr') { _ciMgrCat = key; renderCustomItemsList(); } else { _ciQuickCat = key; renderCustomQuickList(); }
+        }
+        function ciToggleSort(which) {
+            if (which === 'mgr') { _ciMgrSort = _ciMgrSort === 'price' ? 'name' : 'price'; renderCustomItemsList(); }
+            else { _ciQuickSort = _ciQuickSort === 'price' ? 'name' : 'price'; renderCustomQuickList(); }
+        }
+        function ciMetaHtml(shown, total, sort, which) {
+            return `<span style="font-size:13px; color:#666; font-weight:600;">${shown === total ? total + ' items' : 'Showing ' + shown + ' of ' + total}</span>
+                <button type="button" onclick="ciToggleSort('${which}')" style="width:auto; margin:0; padding:6px 12px; font-size:13px; font-weight:700; border-radius:8px; box-shadow:none; background:#eee; color:#333; border:1px solid #ddd;">⇅ ${sort === 'price' ? '₹ Low → High' : 'A → Z'}</button>`;
+        }
+        function ciGroupHeader(g, n) {
+            const col = CI_COLORS[g.key] || CI_COLORS[''];
+            return `<div style="position:sticky; top:0; z-index:2; grid-column:1/-1; font-size:13px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:${col.fg}; background:${col.bg}; border-left:5px solid ${col.bd}; border-radius:6px; padding:6px 10px; margin:10px 0 6px;">${g.label} <span style="font-weight:600; opacity:.8;">(${n})</span></div>`;
+        }
         function setCustomItemCategory(id, key) {
             const it = customItems[id];
             if (!it) return;
@@ -9071,27 +9137,42 @@
 
         function openCustomItemsModal() {
             closeOptions();
+            const q = document.getElementById('custom-items-search'); if (q) q.value = '';
+            _ciMgrCat = '*';
             renderCustomItemsList();
             document.getElementById('custom-items-modal').style.display = 'flex';
         }
         function renderCustomItemsList() {
             const el = document.getElementById('custom-items-list');
             if (!el) return;
-            const list = customItemList();
-            if (!list.length) { el.innerHTML = '<div style="text-align:center; color:#888; font-size:13px; padding:20px 0;">No custom items yet.</div>'; return; }
-            const _rowHtml = it => `
-                <div style="display:flex; align-items:center; gap:8px; padding:10px; margin-bottom:8px; background:#f7f7f5; border:1px solid #e5e5e0; border-radius:10px;">
+            const all = customItemList();
+            const term = ((document.getElementById('custom-items-search') || {}).value || '');
+            if (_ciMgrCat !== '*' && !all.some(it => ciCatKey(it) === _ciMgrCat)) _ciMgrCat = '*';
+            const chips = document.getElementById('custom-items-chips'); if (chips) chips.innerHTML = ciChipsHtml(all, _ciMgrCat, 'mgr');
+            const list = ciFilter(all, term, _ciMgrCat, _ciMgrSort);
+            const meta = document.getElementById('custom-items-meta'); if (meta) meta.innerHTML = ciMetaHtml(list.length, all.length, _ciMgrSort, 'mgr');
+            if (!list.length) { el.innerHTML = '<div style="text-align:center; color:#888; font-size:14px; padding:24px 0;">' + (all.length ? 'No items match your search.' : 'No custom items yet.') + '</div>'; return; }
+            const _rowHtml = it => {
+                const col = ciCol(it), w = ciWeights(it);
+                return `
+                <div style="display:flex; align-items:center; gap:10px; padding:11px 10px 11px 12px; margin-bottom:8px; background:#fff; border:1px solid #e3e3dd; border-left:6px solid ${col.bd}; border-radius:10px;">
                     <div style="flex:1; min-width:0;">
-                        <div style="font-size:14px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_ciEsc(it.name)}</div>
-                        <div style="font-size:12px; color:#555;">₹${Number(it.price).toFixed(2)}${(it.grossWeight > 0 || it.netWeight > 0) ? ` · Gr ${it.grossWeight > 0 ? it.grossWeight.toFixed(3) : '-'}g / Nt ${it.netWeight > 0 ? it.netWeight.toFixed(3) : '-'}g` : ''}</div>
+                        <div style="font-size:15px; font-weight:700; line-height:1.25; word-break:break-word;">${ciHl(it.name, term)}</div>
+                        <div style="margin-top:3px; display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px;">
+                            <span style="font-size:16px; font-weight:800; color:#2e7d32;">${ciPrice(it.price)}</span>
+                            ${w ? `<span style="font-size:12px; color:#666;">${w}</span>` : ''}
+                        </div>
                     </div>
-                    <button onclick="document.getElementById('custom-items-modal').style.display='none'; showCustomItemOnMain('${it.id}')" style="width:auto; margin:0; padding:6px 10px; font-size:12px; background:#4CAF50;">Use</button>
-                    <button onclick="openCustomItemForm('${it.id}')" style="width:auto; margin:0; padding:6px 10px; font-size:12px; background:#1976D2;">Edit</button>
-                    <button onclick="deleteCustomItem('${it.id}')" style="width:auto; margin:0; padding:6px 10px; font-size:12px; background:#c62828;">✕</button>
+                    <div style="display:flex; flex-direction:column; gap:6px; flex-shrink:0;">
+                        <button onclick="document.getElementById('custom-items-modal').style.display='none'; showCustomItemOnMain('${it.id}')" style="width:auto; margin:0; padding:8px 14px; font-size:13px; font-weight:700; background:#4CAF50;">Use</button>
+                        <div style="display:flex; gap:6px;">
+                            <button onclick="openCustomItemForm('${it.id}')" style="width:auto; margin:0; padding:7px 10px; font-size:12px; background:#1976D2;">Edit</button>
+                            <button onclick="deleteCustomItem('${it.id}')" style="width:auto; margin:0; padding:7px 10px; font-size:12px; background:#c62828;">✕</button>
+                        </div>
+                    </div>
                 </div>`;
-            el.innerHTML = ciGroupItems(list).map(g => `
-                <div style="font-size:12px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#8a6d1f; margin:10px 0 6px;">${g.label} <span style="color:#999; font-weight:600;">(${g.items.length})</span></div>
-                ${g.items.map(_rowHtml).join('')}`).join('');
+            };
+            el.innerHTML = ciGroupItems(list).map(g => ciGroupHeader(g, g.items.length) + g.items.map(_rowHtml).join('')).join('');
         }
         function openCustomItemForm(id) {
             const it = id ? customItems[id] : null;
@@ -9153,29 +9234,35 @@
         function openCustomQuickList() {
             const q = document.getElementById('custom-quick-search');
             if (q) q.value = '';
+            _ciQuickCat = '*';
             renderCustomQuickList();
             document.getElementById('custom-quick-modal').style.display = 'flex';
+            if (q && window.matchMedia && window.matchMedia('(min-width: 700px)').matches) setTimeout(() => q.focus(), 60);   // phone: don't pop the keyboard over the list
         }
-        // Cheapest first; the search box filters by name as you type.
+        // Category chips + search (name / category / price) + sort; matches are highlighted.
         function renderCustomQuickList() {
-            const term = ((document.getElementById('custom-quick-search') || {}).value || '').trim().toLowerCase();
+            const term = ((document.getElementById('custom-quick-search') || {}).value || '');
             const all = customItemList();
-            const list = term ? all.filter(it => it.name.toLowerCase().includes(term)) : all;
+            if (_ciQuickCat !== '*' && !all.some(it => ciCatKey(it) === _ciQuickCat)) _ciQuickCat = '*';
+            const chips = document.getElementById('custom-quick-chips'); if (chips) chips.innerHTML = ciChipsHtml(all, _ciQuickCat, 'quick');
+            const list = ciFilter(all, term, _ciQuickCat, _ciQuickSort);
+            const meta = document.getElementById('custom-quick-meta'); if (meta) meta.innerHTML = ciMetaHtml(list.length, all.length, _ciQuickSort, 'quick');
             const el = document.getElementById('custom-quick-list');
             if (!list.length) {
-                el.innerHTML = '<div style="grid-column:1/-1; text-align:center; color:#888; font-size:13px; padding:24px 0;">' +
+                el.innerHTML = '<div style="grid-column:1/-1; text-align:center; color:#888; font-size:14px; padding:28px 0;">' +
                     (all.length ? 'No items match your search.' : 'No custom items yet — add them from More → Custom Items.') + '</div>';
                 return;
             }
-            const _btnHtml = it => `
-                <button onclick="closeCustomQuickList(); showCustomItemOnMain('${it.id}')" style="background:#f7f7f5; color:#222; border:1.5px solid #e0e0da; border-radius:12px; padding:12px 8px; margin:0; text-align:center; box-shadow:none; width:100%;">
-                    <div style="font-size:14px; font-weight:700; line-height:1.25;">${_ciEsc(it.name)}</div>
-                    <div style="font-size:14px; color:#2e7d32; font-weight:700; margin-top:3px;">₹${Number(it.price).toFixed(2)}</div>
-                    ${(it.grossWeight > 0 || it.netWeight > 0) ? `<div style="font-size:11px; color:#777; margin-top:2px;">${it.grossWeight > 0 ? 'Gr ' + it.grossWeight.toFixed(3) + 'g' : ''}${it.grossWeight > 0 && it.netWeight > 0 ? ' · ' : ''}${it.netWeight > 0 ? 'Nt ' + it.netWeight.toFixed(3) + 'g' : ''}</div>` : ''}
+            const _btnHtml = it => {
+                const col = ciCol(it), w = ciWeights(it);
+                return `
+                <button onclick="closeCustomQuickList(); showCustomItemOnMain('${it.id}')" style="background:${col.bg}; color:#222; border:2px solid ${col.bd}; border-radius:12px; padding:12px 8px; margin:0; text-align:center; box-shadow:none; width:100%; min-height:84px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                    <div style="font-size:15px; font-weight:700; line-height:1.25; word-break:break-word;">${ciHl(it.name, term)}</div>
+                    <div style="font-size:17px; color:#1b6e20; font-weight:800; margin-top:4px;">${ciPrice(it.price)}</div>
+                    ${w ? `<div style="font-size:12px; color:#666; margin-top:2px;">${w}</div>` : ''}
                 </button>`;
-            el.innerHTML = ciGroupItems(list).map(g => `
-                <div style="grid-column:1/-1; font-size:12px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#8a6d1f; margin-top:6px; padding-bottom:2px; border-bottom:1px solid #eee;">${g.label}</div>
-                ${g.items.map(_btnHtml).join('')}`).join('');
+            };
+            el.innerHTML = ciGroupItems(list).map(g => ciGroupHeader(g, g.items.length) + g.items.map(_btnHtml).join('')).join('');
         }
         function closeCustomQuickList() { document.getElementById('custom-quick-modal').style.display = 'none'; }
 
