@@ -2453,6 +2453,19 @@
         </div>
     </div>
 
+    <div id="aib-rate-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:1500; align-items:center; justify-content:center;" onclick="if(event.target===this) closeAibRatePicker()">
+        <div style="background:white; border-radius:16px; margin:16px; max-width:380px; width:100%; padding:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <h4 style="margin:0; font-size:17px;">Choose rates to show</h4>
+                <button onclick="closeAibRatePicker()" style="width:auto; margin:0; padding:4px 10px; background:#eee; color:#333; box-shadow:none; font-size:16px;">✕</button>
+            </div>
+            <div id="aib-rate-options"></div>
+            <div style="display:flex; gap:8px; margin-top:12px;">
+                <button type="button" onclick="aibSetAll(true)" style="flex:1; margin:0; background:#eee; color:#333; box-shadow:none; font-size:13px; padding:10px;">Select all</button>
+                <button type="button" onclick="closeAibRatePicker()" style="flex:1; margin:0; background:#4CAF50; font-weight:700; padding:10px;">Done</button>
+            </div>
+        </div>
+    </div>
     <div id="custom-items-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:1500; align-items:center; justify-content:center;">
         <div style="background:white; border-radius:16px; margin:12px; max-width:480px; width:100%; max-height:94vh; display:flex; flex-direction:column; padding:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
@@ -2734,6 +2747,9 @@
         </div>
 
         <div id="rtab-mark-content" style="display:none;">
+<div style="max-width:440px; margin:0 auto 10px;">
+    <button type="button" id="aib-rate-choose-btn" onclick="openAibRatePicker()" style="width:100%; margin:0; background:#333; color:#fff; font-weight:700; font-size:14px; padding:11px;">⚙ Choose rates</button>
+</div>
 <div style="max-width:440px;margin:0 auto;border:1px solid rgba(138,100,23,.35);border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#fffaf0,#fffdf8 60%)">
 <iframe id="aib-rate-frame" data-src="https://allindiabullion.com/widget/gujarat/surat?show=gl999%2Cgr999%2Cgr999g%2Csl999%2Csr999%2Csr999g&amp;t=light&amp;d=1&amp;j=1" title="Today's gold and silver rates in Surat" width="100%" height="428" style="border:0;display:block;width:100%"></iframe>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;height:36px;padding:0 14px;border-top:1px solid rgba(138,100,23,.16);font:11px/1.2 system-ui,sans-serif;color:#76695a"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Making extra</span><a href="https://allindiabullion.com/gold-rate/gujarat/surat" target="_blank" rel="noopener" style="flex:none;font-weight:700;color:#7a5512;text-decoration:none;white-space:nowrap">All India Bullion &#8599;</a></div>
@@ -13900,10 +13916,60 @@
                 btns[i].style.color = on ? 'white' : '#777';
                 panes[i].style.display = on ? 'block' : 'none';
             });
-            if (tab === 'mark') {
-                const f = document.getElementById('aib-rate-frame');
-                if (f && !f.getAttribute('src')) f.setAttribute('src', f.getAttribute('data-src'));
-            }
+            if (tab === 'mark') aibApply();
+        }
+
+        // ── Mark tab: choose which of the 6 All India Bullion rates to show (saved on this device) ──
+        const AIB_RATES = [
+            { k: 'gl999',  l: 'Gold Retail',      metal: 'gold' },
+            { k: 'gr999',  l: 'Gold RTGS',        metal: 'gold' },
+            { k: 'gr999g', l: 'Gold RTGS +GST',   metal: 'gold' },
+            { k: 'sl999',  l: 'Silver Retail',    metal: 'silver' },
+            { k: 'sr999',  l: 'Silver RTGS',      metal: 'silver' },
+            { k: 'sr999g', l: 'Silver RTGS +GST', metal: 'silver' }
+        ];
+        function aibLoad() {
+            try {
+                const a = JSON.parse(localStorage.getItem('aibRatesShow') || 'null');
+                if (Array.isArray(a)) { const f = AIB_RATES.map(r => r.k).filter(k => a.includes(k)); if (f.length) return f; }
+            } catch (e) {}
+            return AIB_RATES.map(r => r.k);
+        }
+        function aibSave(cur) { try { localStorage.setItem('aibRatesShow', JSON.stringify(cur)); } catch (e) {} }
+        function aibToggle(k) {
+            let cur = aibLoad();
+            if (cur.includes(k)) { if (cur.length === 1) return; cur = cur.filter(x => x !== k); }   // keep at least one rate on
+            else cur.push(k);
+            aibSave(cur);
+            aibRenderPicker();   // the widget itself refreshes once, when the popup is closed
+        }
+        function aibSetAll(on) {
+            if (on) { aibSave(AIB_RATES.map(r => r.k)); aibRenderPicker(); }
+        }
+        function openAibRatePicker() { aibRenderPicker(); document.getElementById('aib-rate-modal').style.display = 'flex'; }
+        function closeAibRatePicker() { document.getElementById('aib-rate-modal').style.display = 'none'; aibApply(); }
+        function aibRenderPicker() {
+            const cur = aibLoad(), box = document.getElementById('aib-rate-options');
+            if (!box) return;
+            const group = (metal, title, color) => `<div style="font-size:12px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:${color}; margin:8px 0 4px;">${title}</div>` +
+                AIB_RATES.filter(r => r.metal === metal).map(r => {
+                    const on = cur.includes(r.k), last = on && cur.length === 1;
+                    return `<label style="display:flex; align-items:center; gap:12px; padding:11px 12px; margin-bottom:6px; border:1.5px solid ${on ? color : '#ddd'}; background:${on ? '#fafaf6' : '#fff'}; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer;">
+                        <input type="checkbox" ${on ? 'checked' : ''} ${last ? 'disabled' : ''} onchange="aibToggle('${r.k}')" style="width:22px; height:22px; margin:0; accent-color:${color};">
+                        <span>${r.l}</span></label>`;
+                }).join('');
+            box.innerHTML = group('gold', 'Gold 999', '#a67c00') + group('silver', 'Silver 999', '#5b6b7e') +
+                '<div style="font-size:12px; color:#888; margin-top:4px;">At least one rate stays on.</div>';
+        }
+        function aibApply() {
+            const cur = aibLoad();
+            const btn = document.getElementById('aib-rate-choose-btn');
+            if (btn) btn.textContent = '⚙ Choose rates (' + cur.length + ' of ' + AIB_RATES.length + ')';
+            const f = document.getElementById('aib-rate-frame');
+            if (!f) return;
+            const url = 'https://allindiabullion.com/widget/gujarat/surat?show=' + AIB_RATES.map(r => r.k).filter(k => cur.includes(k)).join('%2C') + '&t=light&d=1&j=1';
+            f.setAttribute('height', 92 + 56 * cur.length);   // widget header + ~56px per rate row
+            if (f.getAttribute('src') !== url) f.setAttribute('src', url);
         }
 
         function openUpdateRateModal(){
