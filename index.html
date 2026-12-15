@@ -26548,5 +26548,104 @@ window.addEventListener('load', () => {
 });
 </script>
 
+<script>
+/* ===== Back-button navigation (phone Back / browser Back / Esc) — same idea as the tag generator =====
+   What is "open" is read from the screen itself: a screen other than Main, the More menu, and every popup /
+   full-screen overlay that is showing. The browser history keeps one entry per open layer, so Back closes the
+   top-most layer (popup → More menu → screen → Main) and only leaves the app from the Main screen. */
+(() => {
+    const H = [];                       // one entry per open layer, mirrors the browser history
+    let ign = 0, ignT = null, timer = null;
+    const CLOSE_RE = /^(✕|✖|❌|×|x|close|cancel|back|dismiss|not now|no)$/i;
+
+    // Full-screen popups / sheets / overlays that are visible right now, lowest → highest
+    function overlays() {
+        const vw = innerWidth, vh = innerHeight, seen = new Set(), found = [];
+        document.querySelectorAll('[style*="fixed"], .modal, [id$="-modal"], [id$="-overlay"], #price-display-screen').forEach(el => {
+            if (seen.has(el)) return; seen.add(el);
+            if (el.tagName === 'IFRAME' || el.id === 'pos-login-card' || el.id === 'app-view') return;
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position !== 'fixed') return;
+            const r = el.getBoundingClientRect();
+            if (r.width < vw * 0.9 || r.height < vh * 0.9) return;   // toasts, banners, the taskbar: not a popup
+            found.push({ el, z: parseInt(cs.zIndex, 10) || 0 });
+        });
+        const els = found.map(x => x.el);
+        return found.filter(x => !els.some(o => o !== x.el && o.contains(x.el)))   // outermost only
+            .sort((a, b) => (a.z - b.z) || ((a.el.compareDocumentPosition(b.el) & 4) ? -1 : 1))
+            .map(x => x.el);
+    }
+    function screenIsOpen() { const m = document.getElementById('main-screen'); return !!m && getComputedStyle(m).display === 'none'; }
+    function menuIsOpen() { const m = document.getElementById('options-menu'); return !!m && m.classList.contains('show'); }
+    function want() {
+        const d = [];
+        if (screenIsOpen()) d.push('screen');
+        if (menuIsOpen()) d.push('menu');
+        overlays().forEach(() => d.push('modal'));
+        return d;
+    }
+
+    // Close the top-most layer the way the app itself would
+    function closeOverlay(el) {
+        const open = () => overlays().includes(el), id = el.id;
+        try {
+            if (id === 'custom-modal' && typeof closeCustomModal === 'function') closeCustomModal();           // alert / confirm = cancel
+            else if (id === 'price-display-screen' && typeof closePriceDisplay === 'function') closePriceDisplay();
+            else if (id === 'camera-overlay' && typeof closeCamera === 'function') closeCamera();             // also stops the camera
+            else if (el.hasAttribute('onclick')) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));   // tap-outside handler
+        } catch (e) {}
+        if (!open()) return;
+        const btn = [...el.querySelectorAll('button, [role="button"]')].find(b =>
+            b.getClientRects().length && CLOSE_RE.test((b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim()));
+        if (btn) { try { btn.click(); } catch (e) {} }
+        if (!open()) return;
+        if (el.id) el.style.display = 'none'; else el.remove();
+    }
+    function closeTop() {
+        const ov = overlays();
+        if (ov.length) return closeOverlay(ov[ov.length - 1]);
+        if (menuIsOpen()) { if (typeof closeOptions === 'function') closeOptions(); return; }
+        if (screenIsOpen() && typeof showSection === 'function') showSection('main');
+    }
+
+    function cur() { return (history.state && history.state.h) || 0; }
+    function skipNext() { ign++; clearTimeout(ignT); ignT = setTimeout(() => { ign = 0; }, 700); }
+    // Bring the history in line with what is open
+    function rec() {
+        const n = want().length;
+        if (n < H.length) {                       // closed from the screen itself (✕, Save, tap outside…)
+            H.length = n;
+            const back = cur() - n;
+            if (back > 0) { skipNext(); history.go(-back); }
+        } else {
+            while (H.length < n) { H.push(1); history.pushState({ h: H.length }, ''); }
+        }
+    }
+    function schedule() { if (timer) return; timer = setTimeout(() => { timer = null; rec(); }, 40); }
+
+    addEventListener('popstate', () => {
+        if (ign > 0) { ign--; return; }
+        const idx = cur();
+        if (idx < H.length) {
+            let k = H.length - idx;
+            while (k-- > 0 && H.length) { H.pop(); closeTop(); }
+        }
+        rec();
+    });
+    new MutationObserver(schedule).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
+
+    // Esc on a computer = Back (first Esc just leaves a text box)
+    addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || e.defaultPrevented || !want().length) return;
+        const a = document.activeElement;
+        if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { a.blur(); return; }
+        window.goBack();
+    });
+
+    window.goBack = () => { if (H.length) history.back(); else closeTop(); };
+    window.navRec = rec;
+    rec();
+})();
+</script>
 </body>
 </html>
