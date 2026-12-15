@@ -245,6 +245,13 @@
             --radius:   14px;
             --radius-sm:9px;
         }
+
+        /* Custom Items popups: only the list scrolls; header, search, chips and meta keep their full height */
+        #custom-items-modal > div > *:not(#custom-items-list),
+        #custom-quick-modal > div > *:not(#custom-quick-list) { flex-shrink: 0; }
+        #custom-items-list, #custom-quick-list { min-height: 0; }
+        .ci-chips { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; margin-bottom: 4px; scrollbar-width: none; -ms-overflow-style: none; }
+        .ci-chips::-webkit-scrollbar { display: none; }
     </style>
     <style>
         * {
@@ -2470,46 +2477,53 @@
         <div style="background:white; border-radius:16px; margin:12px; max-width:480px; width:100%; max-height:94vh; display:flex; flex-direction:column; padding:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                 <h4 style="margin:0; font-size:17px;">Custom Items</h4>
-                <button onclick="document.getElementById('custom-items-modal').style.display='none';" style="background:#eee; border:none; border-radius:8px; padding:7px 12px; font-size:13px; font-weight:700; width:auto; margin:0;">✕</button>
+                <button onclick="document.getElementById('custom-items-modal').style.display='none';" style="background:#eee; color:#333; border:none; border-radius:8px; padding:7px 12px; font-size:15px; font-weight:700; width:auto; margin:0; box-shadow:none;">✕</button>
             </div>
-            <p style="font-size:12px; color:#666; margin:0 0 10px 0;">Fixed-price items with no barcode (price includes tax). Double-tap the SUHAG JEWELLERS name on the main screen for a quick list. (Admin PIN required to delete)</p>
-            <button onclick="openCustomItemForm()" style="background:#4CAF50; width:100%; margin:0 0 10px 0;">➕ Add Custom Item</button>
+            <p style="font-size:12px; color:#666; margin:0 0 10px 0;">Fixed-price items with no barcode (price includes tax). Tap an item to pick its price; Edit to add or change prices. Double-tap the SUHAG JEWELLERS name on the main screen for a quick list. (Admin PIN required to delete)</p>
+            <button onclick="openCustomItemForm()" style="background:#4CAF50; width:100%; margin:0 0 10px 0; font-weight:700;">+ Add Custom Item</button>
             <input type="search" id="custom-items-search" placeholder="🔍 Search name, category or price…" oninput="renderCustomItemsList()" autocomplete="off" style="width:100%; margin:0 0 8px 0; padding:12px 14px; font-size:16px; border:2px solid #d8d8d0; border-radius:12px; box-sizing:border-box;">
-            <div id="custom-items-chips" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:4px;"></div>
+            <div id="custom-items-chips" class="ci-chips"></div>
             <div id="custom-items-meta" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;"></div>
             <div id="custom-items-list" style="overflow-y:auto; flex:1; -webkit-overflow-scrolling:touch;"></div>
         </div>
     </div>
 
     <div id="custom-item-form-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:1550; align-items:center; justify-content:center;">
-        <div style="background:white; border-radius:16px; margin:16px; max-width:380px; width:100%; padding:18px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <h4 id="custom-item-form-title" style="margin:0; font-size:15px;">Add Custom Item</h4>
-                <button onclick="document.getElementById('custom-item-form-modal').style.display='none';" style="background:#eee; border:none; border-radius:8px; padding:7px 12px; font-size:13px; font-weight:700; width:auto; margin:0;">✕</button>
+        <div style="background:white; border-radius:16px; margin:12px; max-width:420px; width:100%; max-height:94vh; display:flex; flex-direction:column; padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <h4 id="custom-item-form-title" style="margin:0; font-size:16px;">Add Custom Item</h4>
+                <button onclick="document.getElementById('custom-item-form-modal').style.display='none';" style="background:#eee; color:#333; border:none; border-radius:8px; padding:7px 12px; font-size:15px; font-weight:700; width:auto; margin:0; box-shadow:none;">✕</button>
             </div>
-            <input type="hidden" id="custom-item-id">
-            <label for="custom-item-category">Category:</label>
-            <select id="custom-item-category" style="width:100%; box-sizing:border-box; padding:10px; margin-bottom:8px; font-size:14px;">
-                <option value="gold">Gold</option>
-                <option value="silver">Silver</option>
-                <option value="1g">1G</option>
-                <option value="">Uncategorised</option>
-            </select>
-            <label for="custom-item-name">Item Name:</label>
-            <input type="text" id="custom-item-name" placeholder="e.g., Silver Coin 10g" maxlength="60">
-            <label for="custom-item-price">Price (tax included, ₹):</label>
-            <input type="number" id="custom-item-price" placeholder="e.g., 1500" step="0.01" min="0">
-            <div style="display:flex; gap:8px;">
-                <div style="flex:1; min-width:0;">
-                    <label for="custom-item-gross">Gross Wt (g) <span style="font-weight:400; color:#888;">optional</span>:</label>
-                    <input type="number" id="custom-item-gross" placeholder="e.g., 10.250" step="0.001" min="0" inputmode="decimal">
-                </div>
-                <div style="flex:1; min-width:0;">
-                    <label for="custom-item-net">Net Wt (g) <span style="font-weight:400; color:#888;">optional</span>:</label>
-                    <input type="number" id="custom-item-net" placeholder="e.g., 10.000" step="0.001" min="0" inputmode="decimal">
-                </div>
+            <div style="overflow-y:auto; flex:1; -webkit-overflow-scrolling:touch;">
+                <label for="custom-item-name">Item Name:</label>
+                <input type="text" id="custom-item-name" placeholder="e.g., Silver Coin 10g" maxlength="60">
+                <label for="custom-item-category">Category:</label>
+                <select id="custom-item-category" style="width:100%; box-sizing:border-box; padding:10px; margin-bottom:12px; font-size:14px;">
+                    <option value="gold">Gold</option>
+                    <option value="silver">Silver</option>
+                    <option value="1g">1G</option>
+                    <option value="">Uncategorised</option>
+                </select>
+                <div style="font-size:13px; font-weight:800; color:#444; margin-bottom:6px;">Prices <span style="font-weight:400; color:#888;">(tax included, ₹)</span></div>
+                <div id="custom-item-prices"></div>
+                <button type="button" onclick="ciFormAddRow()" style="width:100%; margin:0 0 4px 0; background:#fff; color:#2e7d32; border:2px dashed #66bb6a; box-shadow:none; font-weight:700;">+ Add another price</button>
             </div>
-            <button onclick="saveCustomItem()" style="width:100%; margin-top:8px;">Save</button>
+            <button onclick="saveCustomItem()" style="width:100%; margin:10px 0 0 0;">Save</button>
+            <button id="custom-item-delete-btn" onclick="deleteCustomGroup()" style="display:none; width:100%; margin:8px 0 0 0; background:#fff; color:#c62828; border:1.5px solid #c62828; box-shadow:none; font-size:13px;">🗑 Delete this item (all prices)</button>
+        </div>
+    </div>
+
+    <div id="custom-price-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:1560; align-items:center; justify-content:center;" onclick="if(event.target===this) ciClosePicker()">
+        <div style="background:white; border-radius:16px; margin:16px; max-width:400px; width:100%; max-height:86vh; display:flex; flex-direction:column; padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:12px;">
+                <div style="min-width:0;">
+                    <div id="custom-price-title" style="font-size:18px; font-weight:800; line-height:1.25; word-break:break-word;"></div>
+                    <div id="custom-price-cat" style="margin-top:4px;"></div>
+                </div>
+                <button onclick="ciClosePicker()" style="background:#eee; color:#333; border:none; border-radius:8px; padding:7px 12px; font-size:15px; font-weight:700; width:auto; margin:0; flex-shrink:0; box-shadow:none;">✕</button>
+            </div>
+            <div id="custom-price-list" style="overflow-y:auto; flex:1; -webkit-overflow-scrolling:touch;"></div>
+            <button onclick="ciEditFromPicker()" style="width:100%; margin:4px 0 0 0; background:#fff; color:#1976D2; border:1.5px solid #1976D2; box-shadow:none; font-size:13px; font-weight:700;">✎ Add / edit prices</button>
         </div>
     </div>
 
@@ -2520,7 +2534,7 @@
                 <button onclick="closeCustomQuickList()" style="background:none; border:none; font-size:22px; color:#aaa; cursor:pointer; padding:0; line-height:1; width:auto; margin:0; box-shadow:none;">&#x2715;</button>
             </div>
             <input type="search" id="custom-quick-search" placeholder="🔍 Search name, category or price…" oninput="renderCustomQuickList()" autocomplete="off" style="width:100%; margin:0 0 8px 0; padding:12px 14px; font-size:16px; border:2px solid #d8d8d0; border-radius:12px; box-sizing:border-box;">
-            <div id="custom-quick-chips" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:4px;"></div>
+            <div id="custom-quick-chips" class="ci-chips"></div>
             <div id="custom-quick-meta" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"></div>
             <div id="custom-quick-list" style="overflow-y:auto; flex:1; -webkit-overflow-scrolling:touch; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; align-content:start;"></div>
         </div>
@@ -9089,20 +9103,36 @@
             if (!(it.grossWeight > 0 || it.netWeight > 0)) return '';
             return (it.grossWeight > 0 ? 'Gr ' + it.grossWeight.toFixed(3) + 'g' : '') + (it.grossWeight > 0 && it.netWeight > 0 ? ' · ' : '') + (it.netWeight > 0 ? 'Nt ' + it.netWeight.toFixed(3) + 'g' : '');
         }
-        // Every typed word must match the name, category or price (so "gold 1500" or "coin 10" both work)
-        function ciFilter(list, term, cat, sort) {
+        // A "group" = one item name (+ category) holding all its prices. Stored data stays flat (one record per price).
+        function ciGroupKeyOf(it) { return String(it.name || '').trim().toLowerCase() + '|' + ciCatKey(it); }
+        function ciGroups() {
+            const m = new Map();
+            customItemList().forEach(it => {
+                const k = ciGroupKeyOf(it);
+                let g = m.get(k);
+                if (!g) { g = { key: k, name: String(it.name).trim(), category: ciCatKey(it), items: [] }; m.set(k, g); }
+                else if (g.name === g.name.toLowerCase() && String(it.name).trim() !== String(it.name).trim().toLowerCase()) g.name = String(it.name).trim();   // prefer the capitalised spelling when duplicates differ only in case
+                g.items.push(it);
+            });
+            m.forEach(g => g.items.sort((a, b) => (a.price - b.price) || ((parseFloat(a.netWeight) || 0) - (parseFloat(b.netWeight) || 0))));
+            return [...m.values()];
+        }
+        function ciGroupByKey(k) { return ciGroups().find(g => g.key === k); }
+        function ciPriceShort(n) { n = Number(n); return '₹' + (Number.isInteger(n) ? n.toLocaleString('en-IN') : n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); }
+        // Every typed word must match the name, category or any of its prices (so "gold 1500" or "coin 10" both work)
+        function ciFilterGroups(groups, term, cat, sort) {
             const words = (term || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-            let out = list.filter(it => {
-                if (cat !== '*' && ciCatKey(it) !== cat) return false;
+            const out = groups.filter(g => {
+                if (cat !== '*' && g.category !== cat) return false;
                 if (!words.length) return true;
-                const hay = (it.name + ' ' + ciCatLabel(ciCatKey(it)) + ' ' + Number(it.price) + ' ' + Number(it.price).toFixed(2)).toLowerCase();
+                const hay = (g.name + ' ' + ciCatLabel(g.category) + ' ' + g.items.map(i => Number(i.price) + ' ' + Number(i.price).toFixed(2)).join(' ')).toLowerCase();
                 return words.every(w => hay.includes(w));
             });
-            out = out.slice().sort(sort === 'name'
+            return out.sort(sort === 'name'
                 ? (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-                : (a, b) => (a.price - b.price) || a.name.localeCompare(b.name));
-            return out;
+                : (a, b) => (a.items[0].price - b.items[0].price) || a.name.localeCompare(b.name));
         }
+        let _ciGV = { mgr: [], quick: [] };   // groups as last drawn, so a tap can find its group by position
         function ciHl(name, term) {
             const esc = _ciEsc(name);
             const words = (term || '').trim().split(/\s+/).filter(Boolean).map(w => _ciEsc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -9158,92 +9188,189 @@
             renderCustomItemsList();
             document.getElementById('custom-items-modal').style.display = 'flex';
         }
+        function _ciPills(g, max) {
+            const col = ciCol(g);
+            let h = g.items.slice(0, max).map(i => `<span style="font-size:13px; font-weight:800; color:${col.fg}; background:${col.bg}; border:1.5px solid ${col.bd}; border-radius:14px; padding:2px 9px;">${ciPriceShort(i.price)}</span>`).join('');
+            if (g.items.length > max) h += `<span style="font-size:12px; font-weight:700; color:#777; padding:3px 2px;">+${g.items.length - max} more</span>`;
+            return h;
+        }
+        // Manager list: one row per item NAME. Tap = choose a price. Edit = names/prices form.
         function renderCustomItemsList() {
             const el = document.getElementById('custom-items-list');
             if (!el) return;
-            const all = customItemList();
+            const all = ciGroups();
             const term = ((document.getElementById('custom-items-search') || {}).value || '');
-            if (_ciMgrCat !== '*' && !all.some(it => ciCatKey(it) === _ciMgrCat)) _ciMgrCat = '*';
+            if (_ciMgrCat !== '*' && !all.some(g => g.category === _ciMgrCat)) _ciMgrCat = '*';
             const chips = document.getElementById('custom-items-chips'); if (chips) chips.innerHTML = ciChipsHtml(all, _ciMgrCat, 'mgr');
-            const list = ciFilter(all, term, _ciMgrCat, _ciMgrSort);
+            const list = ciFilterGroups(all, term, _ciMgrCat, _ciMgrSort);
+            _ciGV.mgr = list;
             const meta = document.getElementById('custom-items-meta'); if (meta) meta.innerHTML = ciMetaHtml(list.length, all.length, _ciMgrSort, 'mgr');
             if (!list.length) { el.innerHTML = '<div style="text-align:center; color:#888; font-size:14px; padding:24px 0;">' + (all.length ? 'No items match your search.' : 'No custom items yet.') + '</div>'; return; }
-            const _rowHtml = it => {
-                const col = ciCol(it), w = ciWeights(it);
+            const _rowHtml = g => {
+                const col = ciCol(g), idx = list.indexOf(g), w = g.items.length === 1 ? ciWeights(g.items[0]) : '';
                 return `
-                <div style="display:flex; align-items:center; gap:10px; padding:11px 10px 11px 12px; margin-bottom:8px; background:#fff; border:1px solid #e3e3dd; border-left:6px solid ${col.bd}; border-radius:10px;">
+                <div onclick="ciPick('mgr', ${idx})" style="display:flex; align-items:center; gap:10px; padding:12px 10px 12px 12px; margin-bottom:8px; background:#fff; border:1px solid #e3e3dd; border-left:6px solid ${col.bd}; border-radius:10px; cursor:pointer;">
                     <div style="flex:1; min-width:0;">
-                        <div style="font-size:15px; font-weight:700; line-height:1.25; word-break:break-word;">${ciHl(it.name, term)}</div>
-                        <div style="margin-top:3px; display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px;">
-                            <span style="font-size:16px; font-weight:800; color:#2e7d32;">${ciPrice(it.price)}</span>
-                            ${w ? `<span style="font-size:12px; color:#666;">${w}</span>` : ''}
-                        </div>
+                        <div style="font-size:16px; font-weight:700; line-height:1.25; word-break:break-word;">${ciHl(g.name, term)}</div>
+                        <div style="margin-top:5px; display:flex; flex-wrap:wrap; align-items:center; gap:5px;">${_ciPills(g, 4)}${w ? `<span style="font-size:12px; color:#666;">${w}</span>` : ''}</div>
                     </div>
-                    <div style="display:flex; flex-direction:column; gap:6px; flex-shrink:0;">
-                        <button onclick="document.getElementById('custom-items-modal').style.display='none'; showCustomItemOnMain('${it.id}')" style="width:auto; margin:0; padding:8px 14px; font-size:13px; font-weight:700; background:#4CAF50;">Use</button>
-                        <div style="display:flex; gap:6px;">
-                            <button onclick="openCustomItemForm('${it.id}')" style="width:auto; margin:0; padding:7px 10px; font-size:12px; background:#1976D2;">Edit</button>
-                            <button onclick="deleteCustomItem('${it.id}')" style="width:auto; margin:0; padding:7px 10px; font-size:12px; background:#c62828;">✕</button>
-                        </div>
-                    </div>
+                    <button onclick="event.stopPropagation(); openCustomItemForm(${idx} , 'mgr')" style="width:auto; margin:0; padding:8px 12px; font-size:13px; background:#1976D2; flex-shrink:0;">Edit</button>
+                    <span style="font-size:22px; color:#bbb; flex-shrink:0;">›</span>
                 </div>`;
             };
-            el.innerHTML = ciGroupItems(list).map(g => ciGroupHeader(g, g.items.length) + g.items.map(_rowHtml).join('')).join('');
+            el.innerHTML = ciGroupItems(list).map(gr => ciGroupHeader(gr, gr.items.length) + gr.items.map(_rowHtml).join('')).join('');
         }
-        function openCustomItemForm(id) {
-            const it = id ? customItems[id] : null;
-            document.getElementById('custom-item-form-title').textContent = it ? 'Edit Custom Item' : 'Add Custom Item';
-            document.getElementById('custom-item-id').value = it ? it.id : '';
-            document.getElementById('custom-item-name').value = it ? it.name : '';
-            document.getElementById('custom-item-category').value = it ? ciCatKey(it) : 'gold';
-            document.getElementById('custom-item-price').value = it ? it.price : '';
-            document.getElementById('custom-item-gross').value = (it && it.grossWeight > 0) ? it.grossWeight : '';
-            document.getElementById('custom-item-net').value = (it && it.netWeight > 0) ? it.netWeight : '';
+
+        // ── Price picker (second popup): all prices of one item name ──
+        let _ciPickKey = null;
+        function ciPick(which, idx) {
+            const g = _ciGV[which][idx];
+            if (g) ciPickGroup(g.key);
+        }
+        function ciPickGroup(key) {
+            const g = ciGroupByKey(key);
+            if (!g) return;
+            if (g.items.length === 1) { ciUse(g.items[0].id); return; }   // only one price: no need to ask
+            _ciPickKey = key;
+            ciRenderPicker();
+            document.getElementById('custom-price-modal').style.display = 'flex';
+        }
+        function ciRenderPicker() {
+            const g = ciGroupByKey(_ciPickKey);
+            if (!g) { ciClosePicker(); return; }
+            const col = ciCol(g);
+            document.getElementById('custom-price-title').textContent = g.name;
+            document.getElementById('custom-price-cat').innerHTML = `<span style="font-size:12px; font-weight:800; color:${col.fg}; background:${col.bg}; border:1.5px solid ${col.bd}; border-radius:12px; padding:2px 10px;">${_ciEsc(ciCatLabel(g.category))}</span> <span style="font-size:12px; color:#888;">Choose a price</span>`;
+            document.getElementById('custom-price-list').innerHTML = g.items.map(it => {
+                const w = ciWeights(it);
+                return `<button onclick="ciUse('${it.id}')" style="display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; margin:0 0 8px 0; padding:14px 16px; background:${col.bg}; color:#222; border:2px solid ${col.bd}; border-radius:12px; box-shadow:none; text-align:left;">
+                    <span style="font-size:22px; font-weight:800; color:#1b6e20;">${ciPrice(it.price)}</span>
+                    <span style="font-size:13px; color:#555; text-align:right;">${w || ''}</span>
+                </button>`;
+            }).join('');
+        }
+        function ciClosePicker() { document.getElementById('custom-price-modal').style.display = 'none'; }
+        function ciEditFromPicker() {
+            const key = _ciPickKey;
+            ciClosePicker();
+            openCustomItemForm(key);
+        }
+        // A price was chosen: close everything and show it on the Main screen
+        function ciUse(id) {
+            ciClosePicker();
+            closeCustomQuickList();
+            document.getElementById('custom-items-modal').style.display = 'none';
+            showCustomItemOnMain(id);
+        }
+
+        // ── Add / edit form: one name, many prices ──
+        let _ciForm = { origName: '', origIds: [], rows: [], removed: [] };
+        function openCustomItemForm(ref, which) {
+            let g = null;
+            if (typeof ref === 'number') g = (_ciGV[which] || [])[ref];            // from a list row
+            else if (ref) g = ciGroupByKey(ref) || (customItems[ref] ? ciGroupByKey(ciGroupKeyOf(customItems[ref])) : null);
+            document.getElementById('custom-item-form-title').textContent = g ? 'Edit Custom Item' : 'Add Custom Item';
+            document.getElementById('custom-item-name').value = g ? g.name : '';
+            document.getElementById('custom-item-category').value = g ? g.category : 'gold';
+            _ciForm = { origName: g ? g.name : '', origIds: g ? g.items.map(i => i.id) : [], removed: [],
+                rows: g ? g.items.map(i => ({ id: i.id, price: i.price, gross: i.grossWeight > 0 ? i.grossWeight : '', net: i.netWeight > 0 ? i.netWeight : '' }))
+                        : [{ id: null, price: '', gross: '', net: '' }] };
+            document.getElementById('custom-item-delete-btn').style.display = g ? 'block' : 'none';
+            ciFormRender();
             document.getElementById('custom-item-form-modal').style.display = 'flex';
         }
+        function ciFormRender() {
+            const rows = _ciForm.rows, many = rows.length > 1;
+            const inp = 'width:auto; flex:1; min-width:0; margin:0; box-sizing:border-box; padding:10px; font-size:15px;';
+            document.getElementById('custom-item-prices').innerHTML = rows.map((r, i) => `
+                <div style="border:1.5px solid #e0e0d8; border-radius:10px; padding:10px; margin-bottom:8px; background:#fafaf7;">
+                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+                        <span style="font-size:12px; font-weight:800; color:#777; white-space:nowrap;">PRICE ${i + 1}</span>
+                        <input type="number" value="${r.price}" placeholder="₹ price (tax incl.)" step="0.01" min="0" inputmode="decimal" oninput="_ciForm.rows[${i}].price=this.value" style="${inp} font-size:17px; font-weight:700;">
+                        ${many ? `<button type="button" onclick="ciFormRemove(${i})" style="width:auto; margin:0; padding:8px 11px; background:#c62828; font-size:14px; flex-shrink:0;">✕</button>` : ''}
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <input type="number" value="${r.gross}" placeholder="Gross g (optional)" step="0.001" min="0" inputmode="decimal" oninput="_ciForm.rows[${i}].gross=this.value" style="${inp}">
+                        <input type="number" value="${r.net}" placeholder="Net g (optional)" step="0.001" min="0" inputmode="decimal" oninput="_ciForm.rows[${i}].net=this.value" style="${inp}">
+                    </div>
+                </div>`).join('');
+        }
+        function ciFormAddRow() {
+            _ciForm.rows.push({ id: null, price: '', gross: '', net: '' });
+            ciFormRender();
+            const box = document.getElementById('custom-item-prices');
+            const ins = box.querySelectorAll('input[type=number]');
+            if (ins.length >= 3) { const f = ins[ins.length - 2]; f.scrollIntoView({ block: 'nearest' }); }
+        }
+        function ciFormRemove(i) {
+            const r = _ciForm.rows[i];
+            if (!r || _ciForm.rows.length < 2) return;
+            if (r.id && !checkPin()) return;   // removing a saved price needs the admin PIN, like deleting
+            if (r.id) _ciForm.removed.push(r.id);
+            _ciForm.rows.splice(i, 1);
+            ciFormRender();
+        }
         function saveCustomItem() {
-            const id = document.getElementById('custom-item-id').value;
             const name = document.getElementById('custom-item-name').value.trim();
-            const price = Math.round(parseFloat(document.getElementById('custom-item-price').value) * 100) / 100;
+            const category = document.getElementById('custom-item-category').value;
             if (!name) { showCustomAlert('Enter an item name.'); return; }
-            if (isNaN(price) || price <= 0) { showCustomAlert('Enter a valid price (tax included).'); return; }
-            const _gwRaw = parseFloat(document.getElementById('custom-item-gross').value);
-            const _nwRaw = parseFloat(document.getElementById('custom-item-net').value);
-            const grossWeight = (_gwRaw > 0) ? Math.round(_gwRaw * 1000) / 1000 : 0;
-            const netWeight = (_nwRaw > 0) ? Math.round(_nwRaw * 1000) / 1000 : 0;
-            if (grossWeight && netWeight && netWeight > grossWeight) { showCustomAlert('Net weight cannot be more than gross weight.'); return; }
-            const lower = name.toLowerCase();
-            // Same name is allowed (different price / weight) — items are told apart by id.
+            const recs = [];
+            for (let n = 0; n < _ciForm.rows.length; n++) {
+                const r = _ciForm.rows[n];
+                const blank = (r.price === '' || r.price == null) && !r.gross && !r.net;
+                if (blank && !r.id) continue;   // untouched new row
+                const price = Math.round(parseFloat(r.price) * 100) / 100;
+                if (isNaN(price) || price <= 0) { showCustomAlert(`Enter a valid price for Price ${n + 1} (tax included).`); return; }
+                const gw = parseFloat(r.gross), nw = parseFloat(r.net);
+                const grossWeight = gw > 0 ? Math.round(gw * 1000) / 1000 : 0;
+                const netWeight = nw > 0 ? Math.round(nw * 1000) / 1000 : 0;
+                if (grossWeight && netWeight && netWeight > grossWeight) { showCustomAlert(`Price ${n + 1}: net weight cannot be more than gross weight.`); return; }
+                if (recs.some(x => x.price === price && x.grossWeight === grossWeight && x.netWeight === netWeight)) { showCustomAlert(`Price ${n + 1} is a duplicate of another price (same amount and weights).`); return; }
+                recs.push({ id: r.id || crypto.randomUUID(), name, price, grossWeight, netWeight, category });
+            }
+            if (!recs.length) { showCustomAlert('Enter at least one price.'); return; }
             // Item Settings (HSN / print name) are keyed by name — keep stock names and custom names apart
+            const lower = name.toLowerCase();
             if (Object.values(productData).some(d => d && String(d.itemName || '').trim().toLowerCase() === lower)) {
                 showCustomAlert('That name is already used by a stock item. Please choose a different name.'); return;
             }
-            const old = id ? customItems[id] : null;
-            const rec = { id: id || crypto.randomUUID(), name, price, grossWeight, netWeight, category: document.getElementById('custom-item-category').value };
-            const update = { ['jewelryData/config/customItems/' + rec.id]: rec };
+            const update = {};
+            recs.forEach(rec => { update['jewelryData/config/customItems/' + rec.id] = rec; });
+            const keep = new Set(recs.map(r => r.id));
+            _ciForm.origIds.forEach(id => { if (!keep.has(id)) update['jewelryData/config/customItems/' + id] = null; });   // prices removed in the form
             // Renamed: carry its HSN / print-name settings over to the new name
-            if (old && old.name !== name && invItemSettings[old.name] && !customItemList().some(x => x.id !== old.id && x.name === old.name)) {
-                const cfg = invItemSettings[old.name];
+            const oldName = _ciForm.origName;
+            if (oldName && oldName !== name && invItemSettings[oldName] && !customItemList().some(x => !_ciForm.origIds.includes(x.id) && x.name === oldName)) {
+                const cfg = invItemSettings[oldName];
                 invItemSettings[name] = cfg;
-                delete invItemSettings[old.name];
+                delete invItemSettings[oldName];
                 update['jewelryData/config/invItemSettings/' + invFirebaseKey(name)] = cfg;
-                update['jewelryData/config/invItemSettings/' + invFirebaseKey(old.name)] = null;
+                update['jewelryData/config/invItemSettings/' + invFirebaseKey(oldName)] = null;
             }
-            customItems[rec.id] = rec;
+            _ciForm.origIds.forEach(id => { if (!keep.has(id)) delete customItems[id]; });
+            recs.forEach(rec => { customItems[rec.id] = rec; });
             dbSafeUpdateNotify(update, 'The custom item');
             document.getElementById('custom-item-form-modal').style.display = 'none';
+            if (currentCustomItem) {
+                if (keep.has(currentCustomItem.id)) showCustomItemOnMain(currentCustomItem.id);
+                else if (_ciForm.origIds.includes(currentCustomItem.id)) clearAll();
+            }
             renderCustomItemsList();
-            if (currentCustomItem && currentCustomItem.id === rec.id) showCustomItemOnMain(rec.id);
+            if (document.getElementById('custom-quick-modal').style.display === 'flex') renderCustomQuickList();
         }
-        function deleteCustomItem(id) {
+        // Deletes the whole name with all its prices (admin PIN)
+        function deleteCustomGroup() {
+            if (!_ciForm.origIds.length) return;
             if (!checkPin()) return;
-            const it = customItems[id];
-            if (!it) return;
-            showCustomConfirm(`Delete custom item "${it.name}"? Items already in the cart or on past invoices are not affected.`, 'Delete Custom Item', () => {
-                delete customItems[id];
-                dbSafeUpdateNotify({ ['jewelryData/config/customItems/' + id]: null }, 'The custom item deletion');
-                if (currentCustomItem && currentCustomItem.id === id) clearAll();
+            const ids = _ciForm.origIds.slice(), nm = _ciForm.origName;
+            showCustomConfirm(`Delete "${nm}" with ${ids.length > 1 ? 'all ' + ids.length + ' prices' : 'its price'}? Items already in the cart or on past invoices are not affected.`, 'Delete Custom Item', () => {
+                const upd = {};
+                ids.forEach(id => { delete customItems[id]; upd['jewelryData/config/customItems/' + id] = null; });
+                dbSafeUpdateNotify(upd, 'The custom item deletion');
+                if (currentCustomItem && ids.includes(currentCustomItem.id)) clearAll();
+                document.getElementById('custom-item-form-modal').style.display = 'none';
                 renderCustomItemsList();
+                if (document.getElementById('custom-quick-modal').style.display === 'flex') renderCustomQuickList();
             });
         }
 
@@ -9255,13 +9382,14 @@
             document.getElementById('custom-quick-modal').style.display = 'flex';
             if (q && window.matchMedia && window.matchMedia('(min-width: 700px)').matches) setTimeout(() => q.focus(), 60);   // phone: don't pop the keyboard over the list
         }
-        // Category chips + search (name / category / price) + sort; matches are highlighted.
+        // Quick list: item NAMES only. Tap a name → price popup (or straight to the item if it has just one price).
         function renderCustomQuickList() {
             const term = ((document.getElementById('custom-quick-search') || {}).value || '');
-            const all = customItemList();
-            if (_ciQuickCat !== '*' && !all.some(it => ciCatKey(it) === _ciQuickCat)) _ciQuickCat = '*';
+            const all = ciGroups();
+            if (_ciQuickCat !== '*' && !all.some(g => g.category === _ciQuickCat)) _ciQuickCat = '*';
             const chips = document.getElementById('custom-quick-chips'); if (chips) chips.innerHTML = ciChipsHtml(all, _ciQuickCat, 'quick');
-            const list = ciFilter(all, term, _ciQuickCat, _ciQuickSort);
+            const list = ciFilterGroups(all, term, _ciQuickCat, _ciQuickSort);
+            _ciGV.quick = list;
             const meta = document.getElementById('custom-quick-meta'); if (meta) meta.innerHTML = ciMetaHtml(list.length, all.length, _ciQuickSort, 'quick');
             const el = document.getElementById('custom-quick-list');
             if (!list.length) {
@@ -9269,16 +9397,18 @@
                     (all.length ? 'No items match your search.' : 'No custom items yet — add them from More → Custom Items.') + '</div>';
                 return;
             }
-            const _btnHtml = it => {
-                const col = ciCol(it), w = ciWeights(it);
+            const _btnHtml = g => {
+                const col = ciCol(g), idx = list.indexOf(g), n = g.items.length;
+                const sub = n > 1
+                    ? `<div style="font-size:12px; font-weight:700; color:${col.fg}; margin-top:5px;">${n} prices · ${ciPriceShort(g.items[0].price)} – ${ciPriceShort(g.items[n - 1].price)}</div>`
+                    : `<div style="font-size:16px; color:#1b6e20; font-weight:800; margin-top:4px;">${ciPriceShort(g.items[0].price)}</div>`;
                 return `
-                <button onclick="closeCustomQuickList(); showCustomItemOnMain('${it.id}')" style="background:${col.bg}; color:#222; border:2px solid ${col.bd}; border-radius:12px; padding:12px 8px; margin:0; text-align:center; box-shadow:none; width:100%; min-height:84px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-                    <div style="font-size:15px; font-weight:700; line-height:1.25; word-break:break-word;">${ciHl(it.name, term)}</div>
-                    <div style="font-size:17px; color:#1b6e20; font-weight:800; margin-top:4px;">${ciPrice(it.price)}</div>
-                    ${w ? `<div style="font-size:12px; color:#666; margin-top:2px;">${w}</div>` : ''}
+                <button onclick="ciPick('quick', ${idx})" style="background:${col.bg}; color:#222; border:2px solid ${col.bd}; border-radius:12px; padding:14px 8px; margin:0; text-align:center; box-shadow:none; width:100%; min-height:78px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                    <div style="font-size:16px; font-weight:700; line-height:1.25; word-break:break-word;">${ciHl(g.name, term)}</div>
+                    ${sub}
                 </button>`;
             };
-            el.innerHTML = ciGroupItems(list).map(g => ciGroupHeader(g, g.items.length) + g.items.map(_btnHtml).join('')).join('');
+            el.innerHTML = ciGroupItems(list).map(gr => ciGroupHeader(gr, gr.items.length) + gr.items.map(_btnHtml).join('')).join('');
         }
         function closeCustomQuickList() { document.getElementById('custom-quick-modal').style.display = 'none'; }
 
