@@ -20597,7 +20597,7 @@
         }
         // advAmt > 0 (only when the Track B "mention advance separately" setting is on) adds an ADVANCE row.
         function invPaymentHtml(receipt, method, details, outstanding, netPayable, advAmt) {
-            const core = _invPaymentHtmlCore(receipt, method, details, outstanding, netPayable);
+            const core = _invPaymentHtmlCore(receipt, method, details, outstanding, netPayable, advAmt > 0);
             if (!(advAmt > 0)) return core;
             return `<tr><td style="padding:3px 5px;border:.5px solid #bbb;font-size:9px;font-weight:700;">ADVANCE</td><td style="padding:3px 5px;border:.5px solid #bbb;text-align:right;font-size:9px;font-weight:700;">₹${Number(advAmt).toFixed(2)}</td></tr>` + core;
         }
@@ -20605,13 +20605,21 @@
             const d = _invDispPay(receipt, method, details, adv);
             return invPaymentHtml(d.receipt, d.method, d.details, outstanding, netPayable, (invAdvSeparate && adv && adv.amount > 0) ? adv.amount : 0);
         }
-        function _invPaymentHtmlCore(receipt, method, details, outstanding, netPayable) {
+        function _invPaymentHtmlCore(receipt, method, details, outstanding, netPayable, hasAdv) {
             // A split that ended up using only ONE payment mode (e.g. Cash + Credit) prints as a single normal line.
             if (method === 'partial' && details) {
                 const _um = ['cash', 'upi', 'card'].filter(k => details[k] > 0);
                 if (_um.length === 1) { method = _um[0]; details = null; }
             }
             const returnAmt = (netPayable !== undefined && netPayable < 0) ? Math.abs(Math.round(netPayable)) : 0;
+            // Whole bill on credit: nothing was paid, so there is no receipt line at all — just the Outstanding line
+            // (otherwise a "Partial" method with zero paid printed "RECEIPT — Partial  PAID").
+            if (method && method !== 'none' && !(returnAmt > 0) && outstanding > 0) {
+                const _paid = (receipt > 0) ? receipt : (details ? (details.cash || 0) + (details.upi || 0) + (details.card || 0) : 0);
+                if (!(_paid > 0)) { method = 'none'; details = null; receipt = 0; }
+            }
+            // Net amount is ₹0 (e.g. old jewellery covers the whole bill): nothing to receive, so no receipt line
+            if (!hasAdv && !(receipt > 0) && !(outstanding > 0) && !(returnAmt > 0) && netPayable !== undefined && Math.round(netPayable) === 0) return '';
             if (!method || method === 'none') {
                 let html = '';
                 if (returnAmt > 0) {
