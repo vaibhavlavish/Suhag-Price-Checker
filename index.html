@@ -1174,6 +1174,17 @@
             flex: 1;
             font-size: 14px;
         }
+        .base-calc-row .bcr-now {
+            display: inline-block;
+            margin-left: 4px;
+            padding: 1px 7px;
+            border-radius: 10px;
+            background: #fff3cd;
+            color: #7a5b00;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
         .base-calc-row input {
             width: 80px;
             padding: 8px;
@@ -8313,7 +8324,7 @@
                 const isHidden = hidden.has(r.key);
                 if (isHidden && !editing) return;
                 const m = r.metal.charAt(0).toUpperCase() + r.metal.slice(1);
-                html += `<tr${isHidden ? ' style="opacity:.45;"' : ''}><td>${m}</td><td>${r.stamp}</td><td>${rates[r.metal][r.stamp].toFixed(2)}</td>`;
+                html += `<tr${isHidden ? ' style="opacity:.45;"' : ''}><td>${m}</td><td>${r.stamp}</td><td data-metal="${String(r.metal).replace(/"/g,'&quot;')}" data-stamp="${String(r.stamp).replace(/"/g,'&quot;')}" onclick="rlTapPrice(this)" title="Double-tap to edit this rate" style="cursor:pointer; touch-action:manipulation; -webkit-user-select:none; user-select:none;">${rates[r.metal][r.stamp].toFixed(2)}</td>`;
                 if (editing) {
                     html += `<td style="white-space:nowrap;">` +
                         `<button onclick="rlMove(${i},-1)" ${i === 0 ? 'disabled' : ''} style="${btn}">▲</button>` +
@@ -8336,6 +8347,7 @@
             });
             lhtml += '</div>';
             const _lrt = document.getElementById('ledger-rates-table'); if (_lrt) _lrt.innerHTML = lhtml;
+            refreshStampPriceLabels();
         }
 
         function populateStamps(selectId, metal) {
@@ -8346,7 +8358,8 @@
                 for (let stamp in rates[lower]) {
                     let opt = document.createElement('option');
                     opt.value = stamp;
-                    opt.textContent = stamp;
+                    opt.textContent = (selectId === 'stamp-select' && !isNaN(parseFloat(rates[lower][stamp])))
+                        ? stamp + ' — ₹' + Number(rates[lower][stamp]).toFixed(2) + '/g' : stamp;
 
                     if (selectId.startsWith('modal-loose-stamp')) {
                         opt.dataset.rate = rates[lower][stamp];
@@ -8361,6 +8374,25 @@
                 select.prepend(new Option('-- Select --', ''));
                 select.selectedIndex = 0;
             }
+        }
+
+        // Keeps the "current price" shown beside each stamp (Update Rate/Stamp tab and the Custom Rate stamp list) in step with rates{}
+        function refreshStampPriceLabels() {
+            try {
+                const bm = document.getElementById('base-calc-metal');
+                const br = (bm && rates[bm.value.toLowerCase()]) || {};
+                document.querySelectorAll('#base-calc-container .bcr-now').forEach(e => {
+                    const v = parseFloat(br[e.dataset.stamp]);
+                    e.textContent = isNaN(v) ? '' : '₹' + v.toFixed(2) + '/g';
+                });
+                const ms = document.getElementById('metal-select'), ss = document.getElementById('stamp-select');
+                const mr = (ms && rates[ms.value.toLowerCase()]) || {};
+                if (ss) Array.from(ss.options).forEach(o => {
+                    if (!o.value) return;
+                    const v = parseFloat(mr[o.value]);
+                    o.textContent = isNaN(v) ? o.value : o.value + ' — ₹' + v.toFixed(2) + '/g';
+                });
+            } catch (e) {}
         }
 
         // --- NEW: AUTO-CALCULATE BASE RATES FUNCTIONS (WITH DEFAULTS) ---
@@ -8387,7 +8419,7 @@
                 const div = document.createElement('div');
                 div.className = 'base-calc-row';
                 div.innerHTML = `
-                    <label>${stamp} (%):</label>
+                    <label>${stamp} (%): <span class="bcr-now" data-stamp="${stamp}">₹${Number(rates[metal][stamp]).toFixed(2)}/g</span></label>
                     <input type="number" data-stamp="${stamp}" value="${savedPct}" placeholder="%" step="0.1">
                 `;
                 container.appendChild(div);
@@ -8430,6 +8462,7 @@
                 }
             });
             if (updatedCount > 0) {
+                refreshStampPriceLabels();
                 saveAllDataToCloud();
                 invSyncCatalogueAvailability();
                 showCustomAlert(`Successfully updated ${updatedCount} rates for ${metal.charAt(0).toUpperCase() + metal.slice(1)}.\nPercentages and Base Rate saved as default.`);
@@ -14102,6 +14135,31 @@
             if (f.getAttribute('src') !== url) f.setAttribute('src', url);
         }
 
+        // Double-tap a price in Current Rates -> opens Update Custom Rate for that metal + stamp, price pre-filled
+        let _rlTap = { k: '', t: 0 };
+        function rlTapPrice(td) {
+            const k = td.dataset.metal + '|' + td.dataset.stamp, now = Date.now();
+            if (_rlTap.k === k && now - _rlTap.t < 400) {
+                _rlTap = { k: '', t: 0 };
+                openUpdateRateFor(td.dataset.metal, td.dataset.stamp);
+            } else {
+                _rlTap = { k, t: now };
+            }
+        }
+        function openUpdateRateFor(metalKey, stamp) {
+            const ms = document.getElementById('metal-select');
+            const opt = Array.from(ms.options).find(o => o.value.toLowerCase() === String(metalKey).toLowerCase());
+            if (!opt) return;
+            ms.value = opt.value;
+            ms.dispatchEvent(new Event('change'));
+            document.getElementById('stamp-select').value = stamp;
+            openUpdateRateModal();
+            const inp = document.getElementById('price-per-gram');
+            const cur = rates[String(metalKey).toLowerCase()] && rates[String(metalKey).toLowerCase()][stamp];
+            inp.value = (cur === undefined || isNaN(cur)) ? '' : cur;
+            setTimeout(() => { inp.focus(); inp.select(); }, 50);
+        }
+
         function openUpdateRateModal(){
             document.getElementById('update-rate-modal').style.display = 'flex';
         }
@@ -14139,6 +14197,7 @@
             const price = parseFloat(document.getElementById('price-per-gram').value);
             if (rates[metal] && rates[metal][stamp] !== undefined && !isNaN(price)) {
                 rates[metal][stamp] = price;
+                refreshStampPriceLabels();
                 saveAllDataToCloudDebounced();
                 invSyncCatalogueAvailability();
                 showCustomAlert(`Updated: ${metal} ${stamp} → ₹${price}/g`);
