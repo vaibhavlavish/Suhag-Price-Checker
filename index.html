@@ -4780,6 +4780,13 @@
                     const c = document.getElementById('inv-adv-sep'); if (c) c.checked = v;
                 }
             });
+            watch('cardBothTracks', v => {
+                if (v === true || v === false) {
+                    invCardBothTracks = v;
+                    localStorage.setItem('invCardBothTracks', v ? '1' : '0');
+                    const c = document.getElementById('inv-manage-a-card-chk'); if (c) c.checked = v;
+                }
+            });
             watch('customItems', v => {
                 customItems = (v && typeof v === 'object') ? v : {};
                 const m = document.getElementById('custom-items-modal');
@@ -4883,6 +4890,7 @@
         let shopUpiId  = ''; // UPI ID for payment QR — cloud-synced, falls back to localStorage (legacy, mirrors shopUpiIds[0])
         let shopUpiIds = []; // Array of {name, upi} — up to 4 UPI IDs for payment QR, cloud-synced
         let invUpiBothTracks = (function(){ try { const a = JSON.parse(localStorage.getItem('invUpiBothTracks') || '[]'); return Array.isArray(a) ? a : []; } catch(e) { return []; } })(); // UPI ids (strings) whose Track B sales also get a Track A copy
+        let invCardBothTracks = localStorage.getItem('invCardBothTracks') === '1'; // Manage Track A: Track B sales paid (fully or partly) by Card also get a Track A copy (cloud: config/cardBothTracks)
         // Stock Weight Calculator: per-category packaging weights, manually editable.
         // Keyed by item name (trimmed, uppercase) -> { pWeight, bWeight, extraBag }
         let packagingWeights = {};
@@ -15632,7 +15640,13 @@
             }
             return entry;
         }
+        // Card: Manage Track A "Card → also save in Track A" ticked and the sale has a Card part (full or partial).
+        function _invCardForcesTrackA(rec) {
+            if (!invCardBothTracks || !rec) return false;
+            return rec.paymentMethod === 'card' || (rec.paymentMethod === 'partial' && !!rec.paymentDetails && rec.paymentDetails.card > 0);
+        }
         function _invUpiForcesTrackA(rec) {
+            if (_invCardForcesTrackA(rec)) return true; // (name kept: every caller means "this Track B sale must also be filed in Track A")
             if (!invUpiBothTracks.length || !rec) return false;
             const entry = _invResolveUpiEntry(rec);
             if (!entry || !entry.upi) return false;
@@ -20070,6 +20084,7 @@
         function invOpenManageA() {
             document.getElementById('inv-settings-modal').style.display = 'none';
             document.getElementById('inv-manage-a-modal').style.display = 'flex';
+            const _cc = document.getElementById('inv-manage-a-card-chk'); if (_cc) _cc.checked = !!invCardBothTracks;
             const box = document.getElementById('inv-manage-a-upi-list');
             if (!shopUpiIds || !shopUpiIds.length) {
                 box.innerHTML = '<div style="font-size:12px;color:#bbb;">No UPI IDs saved yet (More → Set UPI IDs).</div>';
@@ -20086,6 +20101,12 @@
             localStorage.setItem('invAdvSeparate', on ? '1' : '0'); // offline-fallback cache
             window.dbSafeUpdate({ 'jewelryData/config/advSeparate': !!on });
             invToast(on ? 'Advance will show as its own line on invoices' : 'Advance will be combined into Cash/UPI/Card');
+        }
+        function invToggleCardBoth(on) {
+            invCardBothTracks = !!on;
+            localStorage.setItem('invCardBothTracks', on ? '1' : '0'); // offline-fallback cache
+            window.dbSafeUpdate({ 'jewelryData/config/cardBothTracks': !!on });
+            invToast(on ? '✅ Card sales → also save to Track A' : '↩️ Card sales → Track B only');
         }
         function invToggleUpiBoth(idx, on) {
             const e = shopUpiIds[idx]; if (!e) return;
@@ -25798,6 +25819,12 @@
             <div style="font-size:13px; font-weight:800; margin-bottom:4px;">📱 UPI → also save in Track A</div>
             <p style="font-size:12px; color:#888; margin:0 0 8px 0;">A Track B checkout paid through a ticked UPI ID is also filed as a Track A invoice (same bill number).</p>
             <div id="inv-manage-a-upi-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom:18px;"></div>
+            <div style="font-size:13px; font-weight:800; margin-bottom:4px;">💳 Card → also save in Track A</div>
+            <p style="font-size:12px; color:#888; margin:0 0 8px 0;">A Track B checkout paid by Card (fully or as part of a split payment) is also filed as a Track A invoice (same bill number).</p>
+            <label style="display:flex; align-items:center; gap:10px; background:#fafafa; border:1.5px solid var(--border); border-radius:10px; padding:10px; cursor:pointer; margin-bottom:18px;">
+                <input type="checkbox" id="inv-manage-a-card-chk" onchange="invToggleCardBoth(this.checked)" style="width:18px; height:18px; margin:0;">
+                <span style="font-size:13px; font-weight:700;">Card payments<span style="display:block; font-size:11px; font-weight:500; color:#888;">Save Card sales in Track A as well</span></span>
+            </label>
             <div style="border-top:1px solid #eee; padding-top:14px;">
                 <div style="font-size:13px; font-weight:800; margin-bottom:4px;">⬆️ Insert an invoice in Track A</div>
                 <p style="font-size:12px; color:#888; margin:0 0 8px 0;">Create the missed invoice normally in Track A first (it gets the next number and today's date). Then enter its number and the number it should take. Invoices from that number onward go up by one, and the moved invoice takes the date of the invoice before its new place.</p>
