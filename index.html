@@ -14902,7 +14902,9 @@ window.loadMod = (function () {
         // ── Apply detected barcode ─────────────────────────────────
         function applyBarcode(value) {
             closeCamera();
-            if (cameraTarget === 'bulk') {
+            if (cameraTarget === 'reel') {
+                window.SuhagOverlay.scan(value);
+            } else if (cameraTarget === 'bulk') {
                 document.getElementById('bulk-barcode').value = value;
                 bulkAddItem();
             } else if (cameraTarget === 'return') {
@@ -24298,29 +24300,60 @@ window.loadMod = (function () {
 #ro label{font-size:13px}
 #ro input[type=checkbox]{width:18px;height:18px;margin:0 6px 0 0;vertical-align:middle}
 #ro button{background:#5a0f22;color:#f6e3ac;border:0;border-radius:6px}
-#roStage{position:relative;width:min(360px,100%);aspect-ratio:9/16;align-self:flex-start;overflow:hidden;background:repeating-conic-gradient(#999 0 25%,#bbb 0 50%) 0 0/24px 24px}
-#roStage>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#roStage{width:min(360px,100%);align-self:flex-start;background:repeating-conic-gradient(#999 0 25%,#bbb 0 50%) 0 0/24px 24px}
+#roCv{display:block;width:100%;height:auto}
+#ro dialog{width:min(340px,92vw);max-height:85vh;overflow:auto;box-sizing:border-box;border:0;border-radius:12px;padding:16px;background:#fff;color:#222}
+#ro #roRow{display:flex;gap:8px;align-items:stretch}
+#ro #roRow input{flex:1;min-width:0;margin:0}
+#ro #roRow button{flex:0 0 56px;margin:0;padding:0;height:auto;display:flex;align-items:center;justify-content:center}
+#ro #roPreList{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:8px}
+#ro #roPreList>div{position:relative}
+#ro #roPreList button{margin:0;padding:4px;background:#777;height:100%}
+#ro #roPreList img{display:block;width:100%}
+#ro #roPreList .del{position:absolute;top:2px;right:2px;width:28px;height:28px;padding:0;background:#b00020;color:#fff}
+#ro #roRow button{align-self:stretch!important;height:auto!important;margin:0!important}
+#ro #roRow input{margin:0!important}
+#ro #roPreList button{background:#777!important}
+#ro #roPreList button.del{background:#b00020!important;width:30px!important;height:30px!important;min-height:0!important;top:6px;right:6px;margin:0!important;padding:0!important;border-radius:50%!important;display:flex!important;align-items:center;justify-content:center;font-size:15px!important;line-height:1!important}
+#ro dialog>button{width:100%!important}
+#ro dialog::backdrop{background:rgba(0,0,0,.55)}
+#ro dialog label{margin-bottom:8px}
 #ro label{display:block;text-align:left}
 </style>
 <div id="reel-screen" style="display:none; flex:1; min-height:0; overflow-y:auto; width:100%;">
 <div id="ro">
 <div class="f">
-<label>Scan barcode<input id="roCode" placeholder="Scan, then Enter"></label>
+<form id="roForm" action="javascript:void 0"><label for="roCode">Scan barcode</label>
+<div id="roRow"><input id="roCode" placeholder="Scan or type" enterkeyhint="go" autocomplete="off"><button type="button" id="roCam" aria-label="Scan with camera">📷</button></div></form>
 <small id="roMsg"></small>
+<button type="button" id="roPreBtn">🎨 Presets</button>
+<label>Design<select id="roDesign"><option value="royal">Royal frame</option><option value="arch">Jharokha arch</option><option value="glass">Soft glass</option><option value="deco">Art deco</option><option value="ticket">Jewel tag</option><option value="clear">No box</option><option value="dome">Temple dome</option><option value="scallop">Scalloped</option><option value="ribbon">Ribbon banner</option><option value="capsule">Capsule</option><option value="corner">Flower corners</option><option value="frame">Gold outline</option></select></label>
+<label>Font style<select id="roFont"><option value="classic">Classic</option><option value="playfair">Magazine</option><option value="cinzel">Royal capitals</option><option value="script">Wedding script</option><option value="modern">Modern clean</option><option value="deco">Ornate</option></select></label>
+<label>Colour<select id="roTheme"><option value="maroon">Royal maroon</option><option value="emerald">Emerald</option><option value="navy">Midnight blue</option><option value="ivory">Ivory</option><option value="black">Black and gold</option><option value="rose">Rose</option><option value="purple">Royal purple</option></select></label>
+<button id="roSave">Save transparent PNG</button>
+<button type="button" id="roSetBtn">⚙️ Settings</button>
+<dialog id="roSet">
 <label>Weight (g)<input id="roWt" inputmode="decimal"></label>
 <label>Price (₹)<input id="roPrice" inputmode="numeric"></label>
-<label>Purity line<input id="roPure"></label>
 <label>Offer line<input id="roOffer" value="Special Discount"></label>
 <label>Date<input id="roDate"></label>
 <label>Shop name<input id="roShop" value="Suhag Jewellers"></label>
 <label>Town<input id="roTown" value="Chikhli"></label>
-<label>Design<select id="roDesign"><option value="royal">Royal frame</option><option value="arch">Jharokha arch</option><option value="glass">Soft glass</option><option value="deco">Art deco</option><option value="ticket">Jewel tag</option><option value="clear">No box</option><option value="dome">Temple dome</option><option value="scallop">Scalloped</option><option value="ribbon">Ribbon banner</option><option value="capsule">Capsule</option><option value="corner">Flower corners</option><option value="frame">Gold outline</option></select></label>
-<label>Font style<select id="roFont"><option value="classic">Classic</option><option value="playfair">Magazine</option><option value="cinzel">Royal capitals</option><option value="script">Wedding script</option><option value="modern">Modern clean</option><option value="deco">Ornate</option></select></label>
-<label>Colour<select id="roTheme"><option value="maroon">Royal maroon</option><option value="emerald">Emerald</option><option value="navy">Midnight blue</option><option value="ivory">Ivory</option><option value="black">Black and gold</option><option value="rose">Rose</option><option value="purple">Royal purple</option></select></label>
-<label>Box size<input id="roSize" type="range" min="60" max="110" value="100"></label>
-<label>Move details up or down<input id="roY" type="range" min="-800" max="200" value="0"></label>
-<label>Try on your video or photo (preview only)<input id="roBg" type="file" accept="video/*,image/*"></label>
-<button id="roSave">Save transparent PNG</button>
+<label>Purity line<input id="roPure"></label>
+<button type="button" id="roStampBtn" style="margin:10px 0">Edit stamps</button>
+<button type="button" onclick="roSet.close()">Done</button>
+</dialog>
+<dialog id="roPreDlg">
+<p style="margin:0 0 8px">Tap a preset to use it.</p>
+<div id="roPreList"></div>
+<button type="button" id="roPreAdd">Save current look as preset</button>
+<button type="button" onclick="roPreDlg.close()" style="margin-top:8px">Close</button>
+</dialog>
+<dialog id="roStampDlg">
+<p style="margin:0 0 8px">Tick the stamps to show. Edit the wording if needed.</p>
+<div id="roStamps"></div>
+<button type="button" onclick="roStampDlg.close()">Done</button>
+</dialog>
 </div>
 <div id="roStage"><canvas id="roCv" width="1080" height="1920"></canvas></div>
 </div>
@@ -25997,14 +26030,13 @@ function draw(){
  if(!rows.length)return;
  if(head&&rows.length>head)rows.splice(head,0,[30,y=>rule(y+30,520)]);
  const extra=design==='arch'||design==='dome'?90:0;
- const h=rows.reduce((t,r)=>t+r[0],67)+extra, top=1670-h+Number($('roY').value);
- const k=$('roSize').value/100;
- g.save();g.translate(540,1670+Number($('roY').value));g.scale(k,k);g.translate(-540,-1670-Number($('roY').value));
+ const h=rows.reduce((t,r)=>t+r[0],67)+extra, top=70;
+ cv.height=h+140;
  if(design==='clear'){g.shadowColor='rgba(0,0,0,.85)';g.shadowBlur=18;g.shadowOffsetY=3;}
  else box(design,top,h,c1,c2);
  let y=top+25+extra;
  rows.forEach(([rh,paint])=>{paint(y);y+=rh;});
- noShadow();g.restore();
+ noShadow();
 }
 
 // tick boxes; the choice is remembered on this device
@@ -26025,24 +26057,65 @@ function load(code){
  const stamp=String(d.stamp||'').trim();
  $('roWt').value=(parseFloat(d.netWeight)||0).toFixed(3);
  $('roPrice').value=r?Math.round(r.final):'';
- $('roPure').value=[/^22\s*k/i.test(stamp)&&!/916/.test(stamp)?stamp+' 916':stamp,_invGetHuid(d)?'Hallmark':''].filter(Boolean).join(' ');
- msg(r?key+' loaded':key+': rate missing, type the price.');draw();
+ lastKey=key;$('roPure').value=purity(d);
+ msg(r?key+' loaded':key+': rate missing, type the price in Settings.');draw();
 }
-$('roCode').addEventListener('keydown',e=>{
- if(e.key!=='Enter')return;
- const code=e.target.value.trim();e.target.value='';
- if(code)load(code);
-});
+// Android keyboards may send Tab, Next or Go instead of Enter: handle them all
+function submit(){const c=$('roCode').value.trim();$('roCode').value='';if(c)load(c);}
+$('roCode').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){if(e.target.value.trim())e.preventDefault();submit();}});
+$('roCode').addEventListener('change',submit);
+$('roForm').addEventListener('submit',e=>{e.preventDefault();submit();});
+$('roCam').onclick=()=>openCamera('reel');
+window.SuhagOverlay={scan:load};
 
-$('ro').addEventListener('input',e=>{if(e.target.type!=='file')draw();});
-$('roBg').onchange=e=>{const f=e.target.files[0];if(!f)return;
- $('roMedia')?.remove();
- const m=document.createElement(f.type.startsWith('video')?'video':'img');
- Object.assign(m,{id:'roMedia',src:URL.createObjectURL(f),muted:true,loop:true,autoplay:true,playsInline:true});
- $('roStage').prepend(m);};
-$('roFont').addEventListener('change',()=>document.fonts.ready.then(draw));
-document.fonts.addEventListener('loadingdone',draw);
-['roDesign','roTheme','roFont','roSize'].forEach(id=>{try{const s=localStorage.getItem(id);if(s)$(id).value=s;}catch(e){}
+// presets: a saved design + font + colour
+const LOOK=['roDesign','roFont','roTheme'];
+const BUILTIN=[['royal','classic','maroon']];
+let mine=[];try{mine=JSON.parse(localStorage.getItem('roPresets'))||[];}catch(e){}
+const keep=()=>{try{localStorage.setItem('roPresets',JSON.stringify(mine));}catch(e){}};
+const setLook=p=>{LOOK.forEach((id,i)=>$(id).value=p[i]);};
+// draw each preset for real, then put the screen back as it was
+function presetList(){
+ const now=LOOK.map(id=>$(id).value), sample={roWt:'12.400',roPrice:'168750',roPure:'22K 916 Hallmark'}, old={};
+ Object.keys(sample).forEach(id=>{old[id]=$(id).value;if(!old[id])$(id).value=sample[id];});
+ $('roPreList').replaceChildren(...[...BUILTIN,...mine].map((p,n)=>{
+  setLook(p);draw();
+  const cell=document.createElement('div'), b=document.createElement('button'), img=new Image();
+  img.src=cv.toDataURL();img.alt=p.join(', ');b.type='button';b.append(img);
+  b.onclick=()=>{setLook(p);LOOK.forEach(id=>$(id).dispatchEvent(new Event('change')));draw();$('roPreDlg').close();};
+  cell.append(b);
+  if(n>=BUILTIN.length){const x=document.createElement('button');x.type='button';x.className='del';x.textContent='✕';x.ariaLabel='Delete preset';
+   x.onclick=()=>{mine.splice(n-BUILTIN.length,1);keep();presetList();};cell.append(x);}
+  return cell;}));
+ setLook(now);Object.keys(old).forEach(id=>$(id).value=old[id]);draw();
+}
+$('roPreBtn').onclick=async()=>{
+ await Promise.all([...new Set(Object.values(FONTS).flat())].map(f=>document.fonts.load(`40px "${f}"`).catch(()=>{})));
+ presetList();$('roPreDlg').showModal();};
+$('roPreAdd').onclick=()=>{const p=LOOK.map(id=>$(id).value);
+ if(![...BUILTIN,...mine].some(q=>q.join()===p.join())){mine.push(p);keep();}
+ presetList();};
+$('ro').addEventListener('input',draw);
+
+let lastKey='', stamps={};
+try{stamps=JSON.parse(localStorage.getItem('roStamps'))||{};}catch(e){}
+const defText=t=>/^22\s*k/i.test(t)&&!/916/.test(t)?t+' 916':t;
+function purity(d){const t=String(d.stamp||'').trim(), c=stamps[t]||{};
+ return [c.show===false?'':(c.text||defText(t)),_invGetHuid(d)?'Hallmark':''].filter(Boolean).join(' ');}
+function stampList(){
+ const all=[...new Set(Object.values(productData).map(d=>String(d.stamp||'').trim()).filter(Boolean))].sort();
+ $('roStamps').replaceChildren(...all.map(t=>{
+  const row=document.createElement('div'), c=document.createElement('input'), n=document.createElement('span'), x=document.createElement('input');
+  row.style.cssText='display:flex;gap:6px;align-items:center;margin-bottom:6px';
+  c.type='checkbox';c.checked=stamps[t]?.show!==false;n.textContent=t;n.style.minWidth='64px';x.value=stamps[t]?.text||defText(t);
+  row.oninput=e=>{e.stopPropagation();stamps[t]={show:c.checked,text:x.value.trim()};
+   try{localStorage.setItem('roStamps',JSON.stringify(stamps));}catch(e){}
+   if(productData[lastKey])$('roPure').value=purity(productData[lastKey]);draw();};
+  row.append(c,n,x);return row;}));
+}
+$('roSetBtn').onclick=()=>$('roSet').showModal();
+$('roStampBtn').onclick=()=>{stampList();$('roStampDlg').showModal();};
+['roDesign','roTheme','roFont'].forEach(id=>{try{const s=localStorage.getItem(id);if(s)$(id).value=s;}catch(e){}
  $(id).addEventListener('change',()=>{try{localStorage.setItem(id,$(id).value);}catch(e){}});});
 $('roSave').onclick=()=>cv.toBlob(async b=>{
  const name=`suhag_${Date.now()}_${$('roWt').value}.png`;
