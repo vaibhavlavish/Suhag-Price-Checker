@@ -1942,6 +1942,9 @@ window.loadMod = (function () {
             <button onclick="openOrderBook()" data-menu-key="order-book">
                 <span class="menu-icon" style="background:#FFF3E0;">📕</span> Order Book
             </button>
+            <button onclick="showSection('reel-screen')" data-menu-key="reel-overlay">
+                <span class="menu-icon" style="background:#FCE4EC;">🎬</span> Video Price Box
+            </button>
             <button onclick="openPrintServerModal()" data-menu-key="print-server">
                 <span class="menu-icon" style="background:#E0F2F1;">🖨️</span> Print Server
             </button>
@@ -6611,6 +6614,7 @@ window.loadMod = (function () {
             document.getElementById('savings-screen').style.display = 'none';
             document.getElementById('credit-screen').style.display = 'none';
             document.getElementById('reminders').style.display = 'none';
+            document.getElementById('reel-screen').style.display = 'none';
             const brandHeaderEl = document.getElementById('brand-header');
             if (brandHeaderEl) brandHeaderEl.style.display = 'none';
 
@@ -6637,6 +6641,10 @@ window.loadMod = (function () {
                 setTimeout(() => document.getElementById('loose-weight').focus(), 100);
             } else {
                 document.getElementById(section).style.display = (section === 'stock-view' || section === 'stock-calc' || section === 'tag-weight' || section === 'device-access' || section === 'invoice-screen' || section === 'reminders' || section === 'installments-screen' || section === 'savings-screen' || section === 'credit-screen') ? 'flex' : 'block';
+            }
+
+            if (section === 'reel-screen') {
+                window.openReelScreen();
             }
 
             if (section === 'installments-screen') {
@@ -6743,6 +6751,7 @@ window.loadMod = (function () {
             { key: 'issue',          label: 'Item Issue',          icon: '⚠️', action: () => showSection('issue') },
             { key: 'reminders',      label: 'Reminders',          icon: '🔔', action: () => showSection('reminders') },
             { key: 'reprint-last',   label: 'Edit Last Invoice',  icon: '✏️', action: () => editLastInvoice() },
+            { key: 'reel-overlay',   label: 'Video Price Box',    icon: '🎬', action: () => showSection('reel-screen') },
             { key: 'print-server',   label: 'Print Server',       icon: '🖨️', action: () => openPrintServerModal() },
             { key: 'backup',         label: 'Download Backup',    icon: '💾', action: () => downloadBackup() },
             { key: 'backup-date-range', label: 'Backup by Date Range', icon: '📅', action: () => openDateRangeBackupModal() },
@@ -24281,6 +24290,42 @@ window.loadMod = (function () {
     <!-- ==================== END ISSUE SECTION ==================== -->
 
     <!-- ==================== INVOICE SCREEN ==================== -->
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Playfair+Display:ital,wght@0,600;1,600&family=Cinzel:wght@600&family=Great+Vibes&family=Poppins:wght@500&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
+<style>
+#ro{font-family:system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:20px;justify-content:center;padding:14px}
+#ro .f{width:min(340px,100%);display:flex;flex-direction:column;gap:8px}
+#ro input,#ro select,#ro button{font:inherit;font-size:16px;padding:9px;width:100%;box-sizing:border-box}
+#ro label{font-size:13px}
+#ro input[type=checkbox]{width:18px;height:18px;margin:0 6px 0 0;vertical-align:middle}
+#ro button{background:#5a0f22;color:#f6e3ac;border:0;border-radius:6px}
+#roStage{position:relative;width:min(360px,100%);aspect-ratio:9/16;align-self:flex-start;overflow:hidden;background:repeating-conic-gradient(#999 0 25%,#bbb 0 50%) 0 0/24px 24px}
+#roStage>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#ro label{display:block;text-align:left}
+</style>
+<div id="reel-screen" style="display:none; flex:1; min-height:0; overflow-y:auto; width:100%;">
+<div id="ro">
+<div class="f">
+<label>Scan barcode<input id="roCode" placeholder="Scan, then Enter"></label>
+<small id="roMsg"></small>
+<label>Weight (g)<input id="roWt" inputmode="decimal"></label>
+<label>Price (₹)<input id="roPrice" inputmode="numeric"></label>
+<label>Purity line<input id="roPure"></label>
+<label>Offer line<input id="roOffer" value="Special Discount"></label>
+<label>Date<input id="roDate"></label>
+<label>Shop name<input id="roShop" value="Suhag Jewellers"></label>
+<label>Town<input id="roTown" value="Chikhli"></label>
+<label>Design<select id="roDesign"><option value="royal">Royal frame</option><option value="arch">Jharokha arch</option><option value="glass">Soft glass</option><option value="deco">Art deco</option><option value="ticket">Jewel tag</option><option value="clear">No box</option><option value="dome">Temple dome</option><option value="scallop">Scalloped</option><option value="ribbon">Ribbon banner</option><option value="capsule">Capsule</option><option value="corner">Flower corners</option><option value="frame">Gold outline</option></select></label>
+<label>Font style<select id="roFont"><option value="classic">Classic</option><option value="playfair">Magazine</option><option value="cinzel">Royal capitals</option><option value="script">Wedding script</option><option value="modern">Modern clean</option><option value="deco">Ornate</option></select></label>
+<label>Colour<select id="roTheme"><option value="maroon">Royal maroon</option><option value="emerald">Emerald</option><option value="navy">Midnight blue</option><option value="ivory">Ivory</option><option value="black">Black and gold</option><option value="rose">Rose</option><option value="purple">Royal purple</option></select></label>
+<label>Box size<input id="roSize" type="range" min="60" max="110" value="100"></label>
+<label>Move details up or down<input id="roY" type="range" min="-800" max="200" value="0"></label>
+<label>Try on your video or photo (preview only)<input id="roBg" type="file" accept="video/*,image/*"></label>
+<button id="roSave">Save transparent PNG</button>
+</div>
+<div id="roStage"><canvas id="roCv" width="1080" height="1920"></canvas></div>
+</div>
+</div>
+
     <div id="installments-screen" style="display:none; flex:1; flex-direction:column; padding:14px; background:var(--bg); overflow-y:auto; -webkit-overflow-scrolling:touch; box-sizing:border-box; max-width:600px; margin:0 auto; width:100%; min-height:0;">
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
@@ -25868,6 +25913,149 @@ window.addEventListener('load', () => {
     window.goBack = () => { if (H.length) history.back(); else closeTop(); };
     window.navRec = rec;
     rec();
+})();
+</script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), cv=$('roCv'), g=cv.getContext('2d');
+const THEMES={maroon:['#6b1029','#35040f','#fff6e4'],emerald:['#0c5446','#03261f','#fff6e4'],navy:['#17305c','#07122b','#fff6e4'],ivory:['#fffaf0','#f1e2c2','#3d2508'],black:['#26221c','#050505','#fff6e4'],rose:['#a8405c','#6e1f38','#fff6e4'],purple:['#45206b','#1d0a33','#fff6e4']};
+const d=new Date(), p=n=>String(n).padStart(2,'0');
+$('roDate').value=`${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}`;
+
+function gold(y,h){const q=g.createLinearGradient(0,y,0,y+h);
+ [[0,'#fff3c4'],[.45,'#e3b64f'],[.6,'#b9872c'],[1,'#f7d985']].forEach(s=>q.addColorStop(...s));return q;}
+// [shop name, other text, town line]
+const FONTS={classic:['Marcellus','Marcellus','Cormorant Garamond'],playfair:['Playfair Display','Playfair Display','Playfair Display'],
+ cinzel:['Cinzel','Cinzel','Cormorant Garamond'],script:['Great Vibes','Marcellus','Cormorant Garamond'],
+ modern:['Poppins','Poppins','Poppins'],deco:['Cinzel Decorative','Marcellus','Cormorant Garamond']};
+function text(t,y,size,fill,o={}){
+ const fam=FONTS[$('roFont').value][o.head?0:o.serif?2:1];
+ const font=s=>`${o.style||''} ${s}px '${fam}', Georgia, serif`;
+ g.font=font(size);
+ while(g.measureText(t).width>(o.max||760)&&size>20)g.font=font(--size);
+ g.textAlign='center';g.fillStyle=fill;g.fillText(t,540,y);
+}
+function rule(y,w){g.fillStyle=gold(y-8,16);
+ g.fillRect(540-w/2,y-1,w/2-24,2);g.fillRect(564,y-1,w/2-24,2);
+ g.beginPath();g.moveTo(540,y-10);g.lineTo(552,y);g.lineTo(540,y+10);g.lineTo(528,y);g.fill();}
+function shape(x,y,w,h,r){ // card with scooped corners
+ g.beginPath();g.moveTo(x+r,y);g.lineTo(x+w-r,y);g.arc(x+w,y,r,Math.PI,Math.PI/2,true);
+ g.lineTo(x+w,y+h-r);g.arc(x+w,y+h,r,-Math.PI/2,Math.PI,true);
+ g.lineTo(x+r,y+h);g.arc(x,y+h,r,0,-Math.PI/2,true);
+ g.lineTo(x,y+r);g.arc(x,y,r,Math.PI/2,0,true);g.closePath();}
+function shadow(b){g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=b;g.shadowOffsetY=b/4;}
+function noShadow(){g.shadowColor='transparent';g.shadowBlur=g.shadowOffsetY=0;}
+
+function path(d,x,y,w,h){
+ if(d==='royal'){shape(x,y,w,h,42);return;}
+ g.beginPath();
+ if(d==='arch'){g.moveTo(x,y+150);g.bezierCurveTo(x,y+40,x+w*.36,y+70,x+w/2,y);
+  g.bezierCurveTo(x+w*.64,y+70,x+w,y+40,x+w,y+150);g.lineTo(x+w,y+h);g.lineTo(x,y+h);}
+ else if(d==='deco'){const c=60;[[x+c,y],[x+w-c,y],[x+w,y+c],[x+w,y+h-c],[x+w-c,y+h],[x+c,y+h],[x,y+h-c],[x,y+c]].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));}
+ else if(d==='ticket'){const m=y+h/2,r=38;g.moveTo(x,y);g.lineTo(x+w,y);g.arc(x+w,m,r,-Math.PI/2,Math.PI/2,true);
+  g.lineTo(x+w,y+h);g.lineTo(x,y+h);g.arc(x,m,r,Math.PI/2,-Math.PI/2,true);}
+ else if(d==='dome'){g.moveTo(x,y+150);g.quadraticCurveTo(x+w/2,y-150,x+w,y+150);g.lineTo(x+w,y+h);g.lineTo(x,y+h);}
+ else if(d==='ribbon'){[[x-50,y],[x+w+50,y],[x+w,y+h/2],[x+w+50,y+h],[x-50,y+h],[x,y+h/2]].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));}
+ else if(d==='scallop'){const side=(ax,ay,bx,by,n)=>{const r=Math.hypot(bx-ax,by-ay)/n/2,a=Math.atan2(by-ay,bx-ax);
+   for(let i=0;i<n;i++)g.arc(ax+(bx-ax)*(i+.5)/n,ay+(by-ay)*(i+.5)/n,r,a+Math.PI,a);};
+  const n=Math.max(3,Math.round(h/48));side(x,y,x+w,y,18);side(x+w,y,x+w,y+h,n);side(x+w,y+h,x,y+h,18);side(x,y+h,x,y,n);}
+ else if(d==='capsule')g.roundRect(x,y,w,h,Math.min(h/2,190));
+ else if(d==='corner'||d==='frame')g.rect(x,y,w,h);
+ else g.roundRect(x,y,w,h,56);
+ g.closePath();}
+function box(d,top,h,c1,c2){
+ const bg=g.createLinearGradient(0,top,0,top+h);bg.addColorStop(0,c1);bg.addColorStop(1,c2);
+ g.save();g.globalAlpha=d==='glass'?.72:d==='frame'?.4:1;
+ if(d!=='glass'&&d!=='frame')shadow(40);
+ path(d,110,top,860,h);g.fillStyle=bg;g.fill();g.restore();noShadow();
+ g.strokeStyle=d==='glass'?'rgba(255,255,255,.75)':gold(top,h);g.lineWidth=d==='glass'?3:5;g.stroke();
+ if(d==='glass')return;
+ g.lineWidth=1.5;if(d==='ticket')g.setLineDash([10,8]);
+ path(d==='scallop'?'corner':d,127,top+17,826,h-34);g.stroke();g.setLineDash([]);
+ if(d==='corner')[[127,top+17],[953,top+17],[127,top+h-17],[953,top+h-17]].forEach(([cx,cy])=>{
+  g.fillStyle=gold(cy-30,60);
+  for(let i=0;i<8;i++){g.beginPath();g.ellipse(cx+Math.cos(i*Math.PI/4)*17,cy+Math.sin(i*Math.PI/4)*17,15,7,i*Math.PI/4,0,7);g.fill();}});
+}
+
+function draw(){
+ g.clearRect(0,0,1080,1920);
+ let [c1,c2,ink]=THEMES[$('roTheme').value]; const design=$('roDesign').value; if(design==='clear')ink='#fff'; const v=id=>$(id).value.trim();
+ const ivory=$('roTheme').value==='ivory'&&design!=='clear', goldAt=(y,n)=>ivory?'#8a5f14':gold(y,n);
+ const on=id=>$(id+'On').checked?v(id):'';
+ const price=on('roPrice').replace(/[^\d.]/g,''), wt=parseFloat(on('roWt'));
+ const rows=[]; // [height, painter(y)]
+ const add=(show,h,paint)=>{if(show)rows.push([h,paint]);};
+ add(on('roShop'),75,y=>text(on('roShop'),y+75,80,goldAt(y+15,75),{head:true}));
+ add(on('roTown'),50,y=>text(on('roTown'),y+50,42,ink,{serif:true,style:'italic 600'}));
+ const head=rows.length;
+ add(on('roDate'),65,y=>text(on('roDate'),y+65,40,ink));
+ add(price,110,y=>text('₹ '+Math.round(+price).toLocaleString('en-IN')+'/-',y+110,112,goldAt(y+20,110)));
+ add(!isNaN(wt),75,y=>text('Weight  '+wt.toFixed(3)+' g',y+75,50,ink));
+ add(on('roPure'),65,y=>text(on('roPure'),y+65,42,ink));
+ add(on('roOffer'),93,y=>{g.fillStyle=gold(y+27,66);g.beginPath();g.roundRect(290,y+27,500,66,33);g.fill();noShadow();
+  text(on('roOffer'),y+73,40,'#3a1c02',{max:450});});
+ if(!rows.length)return;
+ if(head&&rows.length>head)rows.splice(head,0,[30,y=>rule(y+30,520)]);
+ const extra=design==='arch'||design==='dome'?90:0;
+ const h=rows.reduce((t,r)=>t+r[0],67)+extra, top=1670-h+Number($('roY').value);
+ const k=$('roSize').value/100;
+ g.save();g.translate(540,1670+Number($('roY').value));g.scale(k,k);g.translate(-540,-1670-Number($('roY').value));
+ if(design==='clear'){g.shadowColor='rgba(0,0,0,.85)';g.shadowBlur=18;g.shadowOffsetY=3;}
+ else box(design,top,h,c1,c2);
+ let y=top+25+extra;
+ rows.forEach(([rh,paint])=>{paint(y);y+=rh;});
+ noShadow();g.restore();
+}
+
+// tick boxes; the choice is remembered on this device
+['roShop','roTown','roDate','roPrice','roWt','roPure','roOffer'].forEach(id=>{
+ const c=document.createElement('input');c.type='checkbox';c.id=id+'On';c.checked=true;
+ try{c.checked=localStorage.getItem(c.id)!=='0';}catch(e){}
+ c.onchange=()=>{try{localStorage.setItem(c.id,c.checked?'1':'0');}catch(e){}draw();};
+ $(id).parentNode.prepend(c);
+});
+
+function load(code){
+ const msg=t=>$('roMsg').textContent=t;
+ const key=Object.keys(productData).find(k=>k.toUpperCase()===code.toUpperCase());
+ // clear the last item first so old values never carry over
+ $('roWt').value=$('roPrice').value=$('roPure').value='';
+ if(!key){msg(code+' not found. Scan again.');draw();return;}
+ const d=productData[key], r=calcProductFinalPriceForActiveProfile(key);
+ const stamp=String(d.stamp||'').trim();
+ $('roWt').value=(parseFloat(d.netWeight)||0).toFixed(3);
+ $('roPrice').value=r?Math.round(r.final):'';
+ $('roPure').value=[/^22\s*k/i.test(stamp)&&!/916/.test(stamp)?stamp+' 916':stamp,_invGetHuid(d)?'Hallmark':''].filter(Boolean).join(' ');
+ msg(r?key+' loaded':key+': rate missing, type the price.');draw();
+}
+$('roCode').addEventListener('keydown',e=>{
+ if(e.key!=='Enter')return;
+ const code=e.target.value.trim();e.target.value='';
+ if(code)load(code);
+});
+
+$('ro').addEventListener('input',e=>{if(e.target.type!=='file')draw();});
+$('roBg').onchange=e=>{const f=e.target.files[0];if(!f)return;
+ $('roMedia')?.remove();
+ const m=document.createElement(f.type.startsWith('video')?'video':'img');
+ Object.assign(m,{id:'roMedia',src:URL.createObjectURL(f),muted:true,loop:true,autoplay:true,playsInline:true});
+ $('roStage').prepend(m);};
+$('roFont').addEventListener('change',()=>document.fonts.ready.then(draw));
+document.fonts.addEventListener('loadingdone',draw);
+['roDesign','roTheme','roFont','roSize'].forEach(id=>{try{const s=localStorage.getItem(id);if(s)$(id).value=s;}catch(e){}
+ $(id).addEventListener('change',()=>{try{localStorage.setItem(id,$(id).value);}catch(e){}});});
+$('roSave').onclick=()=>cv.toBlob(async b=>{
+ const name=`suhag_${Date.now()}_${$('roWt').value}.png`;
+ const file=new File([b],name,{type:'image/png'});
+ if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){
+  try{await navigator.share({files:[file]});return;}catch(err){if(err.name==='AbortError')return;}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();
+},'image/png');
+document.fonts.load('40px Marcellus').finally(draw);
+document.fonts.ready.then(draw);
+document.fonts.load('italic 600 40px "Cormorant Garamond"').finally(draw);
+draw();
+window.openReelScreen=()=>{const n=new Date();$('roDate').value=`${p(n.getDate())}/${p(n.getMonth()+1)}/${n.getFullYear()}`;draw();setTimeout(()=>$('roCode').focus(),100);};
 })();
 </script>
 </body>
