@@ -4717,6 +4717,7 @@ window.loadMod = (function () {
                 }
                 _renderHallmarkBtn();
             });
+            watch('reelPresets', v => { if (window.setReelPresets) window.setReelPresets(v); });
             watch('advSeparate', v => {
                 if (v === true || v === false) {
                     invAdvSeparate = v;
@@ -24316,6 +24317,8 @@ window.loadMod = (function () {
 #ro #roPreList button{background:#777!important}
 #ro #roPreList button.del{background:#b00020!important;width:30px!important;height:30px!important;min-height:0!important;top:6px;right:6px;margin:0!important;padding:0!important;border-radius:50%!important;display:flex!important;align-items:center;justify-content:center;font-size:15px!important;line-height:1!important}
 #ro dialog>button{width:100%!important}
+#ro .f>label{margin:0!important}
+#ro .f>label select{margin:2px 0 0!important}
 #ro dialog::backdrop{background:rgba(0,0,0,.55)}
 #ro dialog label{margin-bottom:8px}
 #ro label{display:block;text-align:left}
@@ -24347,6 +24350,7 @@ window.loadMod = (function () {
 <dialog id="roPreDlg">
 <p style="margin:0 0 8px">Tap a preset to use it.</p>
 <div id="roPreList"></div>
+<small id="roPreMsg"></small>
 <button type="button" id="roPreAdd">Save current look as preset</button>
 <button type="button" onclick="roPreDlg.close()" style="margin-top:8px">Close</button>
 </dialog>
@@ -26073,7 +26077,25 @@ window.SuhagOverlay={scan:load};
 const LOOK=['roDesign','roFont','roTheme'];
 const BUILTIN=[['royal','classic','maroon']];
 let mine=[];try{mine=JSON.parse(localStorage.getItem('roPresets'))||[];}catch(e){}
-const keep=()=>{try{localStorage.setItem('roPresets',JSON.stringify(mine));}catch(e){}};
+const cache=()=>{try{localStorage.setItem('roPresets',JSON.stringify(mine));}catch(e){}};
+// stored as a string so that an empty list still syncs
+function push(){
+ const note=t=>$('roPreMsg').textContent=t;
+ if(!window._writeAllowed){note('Saved on this device only: open the official site to sync.');return;}
+ Promise.resolve(window.dbSafeUpdate({'jewelryData/config/reelPresets':JSON.stringify(mine)}))
+  .then(()=>note(''),()=>note('Could not sync. Saved on this device only.'));
+}
+const keep=()=>{cache();push();};
+window.setReelPresets=v=>{
+ let cloud=null;try{cloud=JSON.parse(v);}catch(e){}
+ let first=true;try{first=!localStorage.getItem('roPresetsSynced');}catch(e){}
+ if(!Array.isArray(cloud)){if(mine.length)push();return;}
+ // first sync on this device: keep the presets it already had as well
+ const extra=first?mine.filter(p=>!cloud.some(q=>q.join()===p.join())):[];
+ mine=[...cloud,...extra];cache();if(extra.length)push();
+ try{localStorage.setItem('roPresetsSynced','1');}catch(e){}
+ if($('roPreDlg').open)presetList();
+};
 const setLook=p=>{LOOK.forEach((id,i)=>$(id).value=p[i]);};
 // draw each preset for real, then put the screen back as it was
 function presetList(){
