@@ -24327,10 +24327,11 @@ window.loadMod = (function () {
 <div id="roRow"><input id="roCode" placeholder="Scan or type" enterkeyhint="go" autocomplete="off"><button type="button" id="roCam" aria-label="Scan with camera">📷</button></div></form>
 <small id="roMsg"></small>
 <button type="button" id="roPreBtn">🎨 Presets</button>
+<button id="roSave">Save transparent PNG</button>
+<div id="roStage"><canvas id="roCv" width="1080" height="1920"></canvas></div>
 <label>Design<select id="roDesign"><option value="royal">Royal frame</option><option value="arch">Jharokha arch</option><option value="glass">Soft glass</option><option value="deco">Art deco</option><option value="ticket">Jewel tag</option><option value="clear">No box</option><option value="dome">Temple dome</option><option value="scallop">Scalloped</option><option value="ribbon">Ribbon banner</option><option value="capsule">Capsule</option><option value="corner">Flower corners</option><option value="frame">Gold outline</option></select></label>
 <label>Font style<select id="roFont"><option value="classic">Classic</option><option value="playfair">Magazine</option><option value="cinzel">Royal capitals</option><option value="script">Wedding script</option><option value="modern">Modern clean</option><option value="deco">Ornate</option></select></label>
 <label>Colour<select id="roTheme"><option value="maroon">Royal maroon</option><option value="emerald">Emerald</option><option value="navy">Midnight blue</option><option value="ivory">Ivory</option><option value="black">Black and gold</option><option value="rose">Rose</option><option value="purple">Royal purple</option></select></label>
-<button id="roSave">Save transparent PNG</button>
 <button type="button" id="roSetBtn">⚙️ Settings</button>
 <dialog id="roSet">
 <label>Weight (g)<input id="roWt" inputmode="decimal"></label>
@@ -24355,7 +24356,7 @@ window.loadMod = (function () {
 <button type="button" onclick="roStampDlg.close()">Done</button>
 </dialog>
 </div>
-<div id="roStage"><canvas id="roCv" width="1080" height="1920"></canvas></div>
+
 </div>
 </div>
 
