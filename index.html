@@ -4718,6 +4718,8 @@ window.loadMod = (function () {
                 _renderHallmarkBtn();
             });
             watch('reelPresets', v => { if (window.setReelPresets) window.setReelPresets(v); });
+            watch('reelStamps', v => { if (window.setReelStamps) window.setReelStamps(v); });
+            watch('reelTicks', v => { if (window.setReelTicks) window.setReelTicks(v); });
             watch('advSeparate', v => {
                 if (v === true || v === false) {
                     invAdvSeparate = v;
@@ -24353,6 +24355,7 @@ window.loadMod = (function () {
 <button type="button" id="roSetBtn">⚙️ Settings</button>
 <label><input type="checkbox" id="roWtQuick"> Show weight</label>
 <dialog id="roSet">
+<label>Item name<input id="roItem"></label>
 <label>Weight (g)<input id="roWt" inputmode="decimal"></label>
 <label>Price (₹)<input id="roPrice" inputmode="numeric"></label>
 <label>Offer line<input id="roOffer" value="Special Discount"></label>
@@ -26044,13 +26047,14 @@ function layout(d,v){
  if(E){
   add(v.shop,90,y=>text(v.shop,y+70,76,v.goldAt(y,80),{...L,head:true}));
   add(v.town,60,y=>text(v.town,y+38,40,v.ink,{...L,serif:true,style:'italic 600'}));
+  add(v.item,75,y=>text(v.item,y+56,52,v.ink,L));
   add(v.price,135,y=>text(v.price,y+108,118,v.goldAt(y+10,110),L));
   [v.wt&&'Weight  '+v.wt,v.pure,v.date].forEach(t=>add(t,62,y=>text(t,y+48,42,v.ink,L)));
   add(v.offer,90,y=>text('✦  '+v.offer,y+66,46,v.goldAt(y+25,50),L));
  }else{
   add(v.shop,95,y=>text(v.shop,y+75,78,v.goldAt(y,80),{head:true}));
   add(v.town,55,y=>text(v.town,y+40,40,v.ink,{serif:true,style:'italic 600'}));
-  [['Date',v.date],['Purity',v.pure],['Weight',v.wt],['Price',v.price]].forEach(([k,t])=>add(t,k==='Price'?125:80,y=>{
+  [['Item',v.item],['Date',v.date],['Purity',v.pure],['Weight',v.wt],['Price',v.price]].forEach(([k,t])=>add(t,k==='Price'?125:80,y=>{
    const big=k==='Price', base=y+(big?95:58);
    g.fillStyle=gold(y,8);g.fillRect(175,y+4,730,2);
    text(k,base,40,v.ink,L);text(t,base,big?84:44,big?v.goldAt(base-70,80):v.ink,R);}));
@@ -26074,11 +26078,11 @@ function layout2(d,v){
  const band=(y,h)=>{g.fillStyle=gold(y,h);g.fillRect(110,y,860,h);};
  const pill=(y,h,w)=>{g.fillStyle=gold(y,h);g.beginPath();g.roundRect(540-w/2,y,w,h,h/2);g.fill();};
  const offer=()=>add(v.offer,95,y=>{pill(y+14,68,520);text(v.offer,y+61,40,dark,{max:470});});
- const names=()=>{line(v.shop,95,78,gy,head);line(v.town,55,40,v.ink,town);};
+ const names=()=>{line(v.shop,95,78,gy,head);line(v.town,55,40,v.ink,town);line(v.item,70,50,v.ink);};
  if(d==='header'){
   add(v.shop||v.town,v.shop&&v.town?170:110,y=>{band(y-45,(v.shop&&v.town?170:110)+45);
    if(v.shop)text(v.shop,y+55,80,dark,head);if(v.town)text(v.town,y+(v.shop?115:45),42,dark,town);});
-  line(v.date,75,40,v.ink);line(v.price,135,116,gy);line(v.wt&&'Weight  '+v.wt,70,48,v.ink);line(v.pure,65,42,v.ink);offer();
+  line(v.item,85,52,v.ink);line(v.date,75,40,v.ink);line(v.price,135,116,gy);line(v.wt&&'Weight  '+v.wt,70,48,v.ink);line(v.pure,65,42,v.ink);offer();
  }else if(d==='footer'){
   names();line(v.date,65,40,v.ink);line(v.wt&&'Weight  '+v.wt,70,50,v.ink);line(v.pure,65,42,v.ink);offer();
   add(v.price,185,y=>{band(y+20,210);text(v.price,y+165,118,dark);});
@@ -26096,7 +26100,7 @@ function layout2(d,v){
   offer();
  }else if(d==='badge'){
   const L={x:165,align:'left',max:v.offer?510:760};
-  line(v.shop,95,72,gy,{...L,head:true});line(v.town,55,38,v.ink,{...L,...town});line(v.price,130,100,gy,L);
+  line(v.shop,95,72,gy,{...L,head:true});line(v.town,55,38,v.ink,{...L,...town});line(v.item,70,48,v.ink,L);line(v.price,130,100,gy,L);
   [v.wt&&'Weight  '+v.wt,v.pure,v.date].forEach(t=>line(t,62,40,v.ink,L));
   if(v.offer&&!list.length)offer();
  }else if(d==='spot'){
@@ -26133,6 +26137,7 @@ function draw(){
  add(on('roShop'),75,y=>text(on('roShop'),y+75,80,goldAt(y+15,75),{head:true}));
  add(on('roTown'),50,y=>text(on('roTown'),y+50,42,ink,{serif:true,style:'italic 600'}));
  const head=rows.length;
+ add(on('roItem'),70,y=>text(on('roItem'),y+58,52,ink,{serif:true,style:'600'}));
  add(on('roDate'),65,y=>text(on('roDate'),y+65,40,ink));
  add(price,110,y=>text('₹ '+Math.round(+price).toLocaleString('en-IN')+'/-',y+110,112,goldAt(y+20,110)));
  add(!isNaN(wt),75,y=>text('Weight  '+wt.toFixed(3)+' g',y+75,50,ink));
@@ -26141,7 +26146,7 @@ function draw(){
   text(on('roOffer'),y+73,40,'#3a1c02',{max:450});});
  if(!rows.length)return;
  if(['editorial','bill','right','header','footer','columns','tiles','badge','spot','oval','window'].includes(design)){
-  layout(design,{c1,c2,ink,goldAt,shop:on('roShop'),town:on('roTown'),date:on('roDate'),offer:on('roOffer'),pure:on('roPure'),
+  layout(design,{c1,c2,ink,goldAt,shop:on('roShop'),town:on('roTown'),item:on('roItem'),date:on('roDate'),offer:on('roOffer'),pure:on('roPure'),
    price:price?'₹ '+Math.round(+price).toLocaleString('en-IN')+'/-':'',wt:isNaN(wt)?'':wt.toFixed(3)+' g'});return;}
  if(head&&rows.length>head)rows.splice(head,0,[30,y=>rule(y+30,520)]);
  if(design==='seal'){
@@ -26162,7 +26167,7 @@ function draw(){
 }
 
 // tick boxes; the choice is remembered on this device
-['roShop','roTown','roDate','roPrice','roWt','roPure','roOffer'].forEach(id=>{
+['roShop','roTown','roItem','roDate','roPrice','roWt','roPure','roOffer'].forEach(id=>{
  const c=document.createElement('input');c.type='checkbox';c.id=id+'On';c.checked=true;
  try{c.checked=localStorage.getItem(c.id)!=='0';}catch(e){}
  c.onchange=()=>{try{localStorage.setItem(c.id,c.checked?'1':'0');}catch(e){}draw();};
@@ -26173,13 +26178,14 @@ function load(code){
  const msg=t=>$('roMsg').textContent=t;
  const key=Object.keys(productData).find(k=>k.toUpperCase()===code.toUpperCase());
  // clear the last item first so old values never carry over
- $('roWt').value=$('roPrice').value=$('roPure').value='';
+ $('roItem').value=$('roWt').value=$('roPrice').value=$('roPure').value='';
  if(!key){msg(code+' not found. Scan again.');draw();return;}
  const d=productData[key], r=calcProductFinalPriceForActiveProfile(key);
  const stamp=String(d.stamp||'').trim();
  $('roWt').value=(parseFloat(d.netWeight)||0).toFixed(3);
  $('roPrice').value=r?Math.round(r.final):'';
  lastKey=key;$('roPure').value=purity(d);
+ $('roItem').value=invApplyItemSettings(d.itemName||key,'7113').printName||'';
  msg(r?key+' loaded':key+': rate missing, type the price in Settings.');draw();
 }
 // Android keyboards may send Tab, Next or Go instead of Enter: handle them all
@@ -26251,6 +26257,7 @@ function stampList(){
   c.type='checkbox';c.checked=stamps[t]?.show!==false;n.textContent=t;n.style.minWidth='64px';x.value=stamps[t]?.text||defText(t);
   row.oninput=e=>{e.stopPropagation();stamps[t]={show:c.checked,text:x.value.trim()};
    try{localStorage.setItem('roStamps',JSON.stringify(stamps));}catch(e){}
+   pushSoon('reelStamps',()=>stamps);
    if(productData[lastKey])$('roPure').value=purity(productData[lastKey]);draw();};
   row.append(c,n,x);return row;}));
 }
@@ -26283,6 +26290,34 @@ $('roPrev').onclick=()=>step(-1);$('roNext').onclick=()=>step(1);
 const wq=$('roWtQuick');wq.checked=$('roWtOn').checked;
 wq.onchange=()=>{$('roWtOn').checked=wq.checked;$('roWtOn').onchange();};
 $('roSet').addEventListener('close',()=>{wq.checked=$('roWtOn').checked;});
+// stamp settings and ticks sync the same way as presets
+const TICKS=['roShop','roTown','roItem','roDate','roPrice','roWt','roPure','roOffer'], timers={};
+const ticks=()=>Object.fromEntries(TICKS.map(id=>[id,$(id+'On').checked]));
+function pushSoon(key,get){
+ clearTimeout(timers[key]);
+ timers[key]=setTimeout(()=>{if(window._writeAllowed)Promise.resolve(window.dbSafeUpdate({['jewelryData/config/'+key]:JSON.stringify(get())}))
+  .catch(e=>console.warn('[reel sync]',key,e));},600);
+}
+TICKS.forEach(id=>{const c=$(id+'On'), own=c.onchange;c.onchange=()=>{own();wq.checked=$('roWtOn').checked;pushSoon('reelTicks',ticks);};});
+const parse=v=>{try{return JSON.parse(v);}catch(e){return null;}};
+const seen=key=>{try{const was=localStorage.getItem(key+'Synced');localStorage.setItem(key+'Synced','1');return !!was;}catch(e){return true;}};
+window.setReelStamps=v=>{
+ const cloud=parse(v);
+ if(!cloud){if(Object.keys(stamps).length)pushSoon('reelStamps',()=>stamps);return;}
+ const next=seen('reelStamps')?cloud:{...stamps,...cloud};
+ if(JSON.stringify(next)!==v)pushSoon('reelStamps',()=>stamps);
+ if(JSON.stringify(next)===JSON.stringify(stamps))return;
+ stamps=next;try{localStorage.setItem('roStamps',JSON.stringify(stamps));}catch(e){}
+ if($('roStampDlg').open)stampList();
+ if(productData[lastKey])$('roPure').value=purity(productData[lastKey]);
+ draw();
+};
+window.setReelTicks=v=>{
+ const cloud=parse(v);
+ if(!cloud){pushSoon('reelTicks',ticks);return;}
+ TICKS.forEach(id=>{if(id in cloud){$(id+'On').checked=!!cloud[id];try{localStorage.setItem(id+'On',cloud[id]?'1':'0');}catch(e){}}});
+ wq.checked=$('roWtOn').checked;draw();
+};
 window.openReelScreen=()=>{const n=new Date();$('roDate').value=`${p(n.getDate())}/${p(n.getMonth()+1)}/${n.getFullYear()}`;draw();setTimeout(()=>$('roCode').focus(),100);};
 })();
 </script>
