@@ -1,6 +1,6 @@
 /* mod-reel.js - Video Price Box (designs, frame artwork, fonts). Loaded on first open by the POS.
    Keep this file in the SAME folder as the main POS file. */
-window.__mod_reel='2026-12-26e';
+window.__mod_reel='2026-12-26f';
 (()=>{
 const l=document.createElement('link');l.rel='stylesheet';l.href="https://fonts.googleapis.com/css2?family=Marcellus&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Playfair+Display:ital,wght@0,600;1,600&family=Cinzel:wght@600&family=Great+Vibes&family=Poppins:wght@500&family=Cinzel+Decorative:wght@700&family=Bodoni+Moda:wght@600&family=Parisienne&family=Yeseva+One&display=swap";
 const c=document.createElement('style');c.textContent="\r\n#ro{font-family:system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:20px;justify-content:center;padding:14px}\r\n#ro .f{width:min(340px,100%);display:flex;flex-direction:column;gap:8px}\r\n#ro input,#ro select,#ro button{font:inherit;font-size:16px;padding:9px;width:100%;box-sizing:border-box}\r\n#ro label{font-size:13px}\r\n#ro input[type=checkbox]{width:18px;height:18px;margin:0 6px 0 0;vertical-align:middle}\r\n#ro button{background:#5a0f22;color:#f6e3ac;border:0;border-radius:6px}\r\n#roStage{width:min(360px,100%);align-self:flex-start;background:repeating-conic-gradient(#999 0 25%,#bbb 0 50%) 0 0/24px 24px}\r\n#roCv{display:block;width:100%;height:auto}\r\n#ro dialog{width:min(340px,92vw);max-height:85vh;overflow:auto;box-sizing:border-box;border:0;border-radius:12px;padding:16px;background:#fff;color:#222}\r\n#ro #roRow{display:flex;gap:8px;align-items:stretch}\r\n#ro #roRow input{flex:1;min-width:0;margin:0}\r\n#ro #roRow button{flex:0 0 56px;margin:0;padding:0;height:auto;display:flex;align-items:center;justify-content:center}\r\n#ro #roPreList{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:8px}\r\n#ro #roPreList>div{position:relative}\r\n#ro #roPreList button{margin:0;padding:4px;background:#777;height:100%}\r\n#ro #roPreList img{display:block;width:100%}\r\n#ro #roPreList .del{position:absolute;top:2px;right:2px;width:28px;height:28px;padding:0;background:#b00020;color:#fff}\r\n#ro #roRow button{align-self:stretch!important;height:auto!important;margin:0!important}\r\n#ro #roRow input{margin:0!important}\r\n#ro #roPreList button{background:#777!important}\r\n#ro #roPreList button.del{background:#b00020!important;width:30px!important;height:30px!important;min-height:0!important;top:6px;right:6px;margin:0!important;padding:0!important;border-radius:50%!important;display:flex!important;align-items:center;justify-content:center;font-size:15px!important;line-height:1!important}\r\n#ro dialog>button{width:100%!important}\r\n#ro .f>label{margin:0!important}\r\n#ro .f>label select{margin:2px 0 0!important}\r\n#ro #roNav{display:flex;gap:8px}\r\n#ro #roNav button{margin:0!important;width:auto!important;flex:1}\r\n#ro #roNav #roPrev,#ro #roNav #roNext{flex:0 0 56px;font-size:26px!important;line-height:1;padding:0!important}\r\n#ro #roPreDlg{padding:0;overflow:hidden}\r\n#ro #roPreDlg[open]{display:flex;flex-direction:column}\r\n#ro #roPreDlg .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px}\r\n#ro #roPreDlg .ft{padding:12px 16px}\r\n#ro #roPreDlg .ft button{width:100%!important;margin:0!important}\r\n#ro #roPreList button:not(.del){height:auto!important}\r\n#ro #roPreList{grid-auto-rows:max-content;flex:1;min-height:0;overflow-y:auto;padding:0 16px;margin:0;align-content:start}\r\n#ro #roPreList>div{min-height:max-content}\r\n#ro #roPreX{width:34px!important;height:34px!important;min-height:0!important;margin:0!important;padding:0!important;border-radius:50%!important;display:flex;align-items:center;justify-content:center;line-height:1}\r\n#ro #roActs{display:flex;gap:8px}\r\n#ro #roActs button{flex:1 1 0;width:0!important;min-width:0;margin:0!important;padding:10px 4px!important;align-self:stretch}\r\n#ro #roRand{background:#c62828!important;color:#fff!important}\r\n#ro dialog::backdrop{background:rgba(0,0,0,.55)}\r\n#ro dialog label{margin-bottom:8px}\r\n#ro label{display:block;text-align:left}\r\n";
@@ -21,13 +21,14 @@ const FONTS={classic:['Marcellus','Marcellus','Cormorant Garamond'],playfair:['P
  modern:['Poppins','Poppins','Poppins'],deco:['Cinzel Decorative','Marcellus','Cormorant Garamond'],
  bodoni:['Bodoni Moda','Bodoni Moda','Bodoni Moda'],paris:['Parisienne','Marcellus','Cormorant Garamond'],yeseva:['Yeseva One','Marcellus','Cormorant Garamond']};
 // tap-to-resize: every drawn text is remembered with its box. Sizes last only until the page is reloaded.
-let hits=[], sel=null; const scales={};
+let hits=[], sel=null; const scales={}, moves={};
 function text(t,y,size,fill,o={}){
  const fam=FONTS[$('roFont').value][o.head?0:o.serif?2:1];
  const font=s=>`${o.style||''} ${s}px '${fam}', Georgia, serif`;
  g.font=font(size);
  while(g.measureText(t).width>(o.max||760)&&size>20)g.font=font(--size);
- const key=$('roDesign').value+'|'+String(t).replace(/\d+/g,'#'), k=scales[key]||1, x=o.x||540;
+ const key=$('roDesign').value+'|'+String(t).replace(/\d+/g,'#'), k=scales[key]||1, [dx,dy]=moves[key]||[0,0], x=(o.x||540)+dx;
+ y+=dy;
  if(k!==1){size*=k;g.font=font(size);while(g.measureText(t).width>1060&&size>10)g.font=font(--size);}
  g.textAlign=o.align||'center';g.fillStyle=fill;g.fillText(t,x,y);
  const m=g.measureText(t);
@@ -291,7 +292,7 @@ function layout3(d,v){
 function draw(){hits=[];render();showSel();}
 const stage=$('roStage'), mark=document.createElement('div'), bar=document.createElement('div');
 stage.style.position='relative';
-mark.style.cssText='position:absolute;display:none;border:2px solid #ffd600;box-sizing:border-box;pointer-events:none';
+mark.style.cssText='position:absolute;display:none;border:2px solid #ffd600;box-sizing:border-box;pointer-events:auto;cursor:move;touch-action:none';
 bar.style.cssText='position:absolute;display:none;gap:6px;transform:translate(-50%,-100%);z-index:2';
 [['−',-1],['+',1]].forEach(([label,by])=>{const b=document.createElement('button');b.type='button';b.textContent=label;
  b.setAttribute('aria-label',by>0?'Bigger text':'Smaller text');
@@ -306,13 +307,26 @@ function showSel(){
  Object.assign(mark.style,{left:pc(h.x-pad,cv.width),top:pc(h.y-pad,cv.height),width:pc(h.w+pad*2,cv.width),height:pc(h.h+pad*2,cv.height)});
  bar.style.left=Math.min(88,Math.max(12,(h.x+h.w/2)/cv.width*100))+'%';bar.style.top='calc('+pc(h.y-pad,cv.height)+' - 4px)';
 }
-cv.addEventListener('click',e=>{
- const r=cv.getBoundingClientRect(), x=(e.clientX-r.left)*cv.width/r.width, y=(e.clientY-r.top)*cv.height/r.height, pad=18;
+const toCv=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];};
+function pick(e){
+ const [x,y]=toCv(e), pad=18;
  const near=hits.filter(h=>x>=h.x-pad&&x<=h.x+h.w+pad&&y>=h.y-pad&&y<=h.y+h.h+pad);
  // if boxes overlap, take the one whose centre is closest to the touch
  near.sort((a,b)=>Math.hypot(x-a.x-a.w/2,y-a.y-a.h/2)-Math.hypot(x-b.x-b.w/2,y-b.y-b.h/2));
  sel=near.length?near[0].key:null;showSel();
-});
+}
+cv.addEventListener('click',pick);
+// drag the yellow box to move the selected text
+let drag=null;
+mark.addEventListener('pointerdown',e=>{const h=hits.find(a=>a.key===sel);if(!h)return;
+ drag={at:toCv(e),from:moves[sel]||[0,0],c:[h.x+h.w/2,h.y+h.h/2],moved:false};mark.setPointerCapture(e.pointerId);});
+mark.addEventListener('pointermove',e=>{if(!drag)return;
+ const [x,y]=toCv(e), limit=(v,max)=>Math.min(max,Math.max(0,v));
+ const mx=limit(drag.c[0]+x-drag.at[0],cv.width)-drag.c[0], my=limit(drag.c[1]+y-drag.at[1],cv.height)-drag.c[1];
+ if(!drag.moved&&Math.hypot(mx,my)<8)return;
+ drag.moved=true;moves[sel]=[drag.from[0]+mx,drag.from[1]+my];draw();});
+mark.addEventListener('pointerup',e=>{if(drag&&!drag.moved)pick(e);drag=null;});
+mark.addEventListener('pointercancel',()=>{drag=null;});
 function render(){
  g.clearRect(0,0,1080,1920);
  let [c1,c2,ink]=THEMES[$('roTheme').value]; const design=$('roDesign').value; if(design==='clear')ink='#fff'; const v=id=>$(id).value.trim();
@@ -460,19 +474,37 @@ $('roStampBtn').onclick=()=>{stampList();$('roStampDlg').showModal();};
 // design picker: every design drawn with the current details, two in a row
 const desName=()=>{$('roDesBtn').textContent='🖼 Design: '+$('roDesign').selectedOptions[0].text;};
 $('roDesign').addEventListener('change',desName);desName();
+const spinCss=document.createElement('style');
+spinCss.textContent='@keyframes roSpin{to{transform:rotate(360deg)}}.roSpin{width:30px;height:30px;margin:40px auto;border:4px solid #ddd;border-top-color:#ffd600;border-radius:50%;animation:roSpin .8s linear infinite}';
+document.head.append(spinCss);
+let desRun=0;
+const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
+$('roDesDlg').addEventListener('close',()=>desRun++);
 $('roDesBtn').onclick=async()=>{
+ const run=++desRun, sel=$('roDesign'), list=$('roDesList');
+ // open straight away; tiles stay untappable until every design is drawn
+ list.style.pointerEvents='none';
+ const tiles=[...sel.options].map(o=>{
+  const b=document.createElement('button'), pic=document.createElement('div'), n=document.createElement('div');
+  pic.style.height='110px';pic.innerHTML='<div class="roSpin"></div>';n.textContent=o.text;
+  b.type='button';b.style.cssText='margin:0;padding:6px;background:#8d8d8d;color:#fff;font-size:13px;border:3px solid '+(o.value===sel.value?'#2e7d32':'transparent');
+  b.append(pic,n);b.onclick=()=>{sel.value=o.value;sel.dispatchEvent(new Event('change'));draw();$('roDesDlg').close();};
+  return {o,b,pic};});
+ list.replaceChildren(...tiles.map(t=>t.b));$('roDesDlg').showModal();
+ await nextFrame();
  await Promise.all([...new Set(Object.values(FONTS).flat())].map(f=>document.fonts.load(`40px "${f}"`).catch(()=>{})));
  await Promise.all(JEWEL.map(p=>p.img.decode().catch(()=>{})));
- const sel=$('roDesign'), now=sel.value, sample={roWt:'12.400',roPrice:'168750',roPure:'22K 916 Hallmark'}, old={};
- Object.keys(sample).forEach(id=>{old[id]=$(id).value;if(!old[id])$(id).value=sample[id];});
- $('roDesList').replaceChildren(...[...sel.options].map(o=>{
-  sel.value=o.value;draw();
-  const b=document.createElement('button'), img=new Image(), n=document.createElement('div');
-  img.src=cv.toDataURL();img.alt='';img.style.cssText='width:100%;height:110px;object-fit:contain';n.textContent=o.text;
-  b.type='button';b.style.cssText='margin:0;padding:6px;background:#8d8d8d;color:#fff;font-size:13px;border:3px solid '+(o.value===now?'#2e7d32':'transparent');
-  b.append(img,n);b.onclick=()=>{sel.value=o.value;sel.dispatchEvent(new Event('change'));draw();$('roDesDlg').close();};
-  return b;}));
- sel.value=now;Object.keys(old).forEach(id=>$(id).value=old[id]);draw();$('roDesDlg').showModal();
+ for(const t of tiles){
+  if(run!==desRun)return;
+  const now=sel.value, sample={roWt:'12.400',roPrice:'168750',roPure:'22K 916 Hallmark'}, old={};
+  Object.keys(sample).forEach(id=>{old[id]=$(id).value;if(!old[id])$(id).value=sample[id];});
+  sel.value=t.o.value;draw();
+  const img=new Image();img.src=cv.toDataURL();img.alt='';img.style.cssText='width:100%;height:110px;object-fit:contain';
+  t.pic.replaceChildren(img);
+  sel.value=now;Object.keys(old).forEach(id=>$(id).value=old[id]);draw();
+  await nextFrame();
+ }
+ if(run===desRun)list.style.pointerEvents='';
 };
 $('roSave').onclick=()=>cv.toBlob(async b=>{
  const name=`suhag_${Date.now()}_${$('roWt').value}.png`;
