@@ -26181,7 +26181,7 @@ function layout3(d,v){
     if(v.shop)text(v.shop,t+112,96,v.goldAt(t+40,90),{head:true,max:700});
     if(v.town)sides(v.town.toUpperCase(),t+(v.shop?184:100),36,v.ink,{max:420});});
    y=t+ph+35;}
-  const my=y+(rib?55:0);
+  const my=y+(rib?80:0);
   if(mid){parts.push(()=>{
     const path=()=>{shape(150,my,780,mh,38);};
     shadow(28);path();g.fillStyle=foil(my,mh);g.fill();noShadow();
@@ -26191,11 +26191,11 @@ function layout3(d,v){
     star(890,my+10,34);star(195,my+mh-18,24);});
    y=my+mh;}
   else y=my+(rib?50:0);
-  if(rib){const t=my-55;parts.push(()=>{
+  if(rib){const t=my-80;parts.push(()=>{
     frame(()=>{g.beginPath();[[215,t],[865,t],[835,t+45],[865,t+90],[215,t+90],[245,t+45]].forEach((a,i)=>i?g.lineTo(...a):g.moveTo(...a));g.closePath();},t,90);
     text(join([v.item,v.date]),t+61,48,v.ink,{max:540});});
    if(!mid)y=t+90;}
-  if(foot){const t=mid?y-38:y+25;parts.push(()=>{
+  if(foot){const t=mid?y-10:y+25;parts.push(()=>{
     frame(()=>{g.beginPath();g.roundRect(215,t,650,84,42);},t,84);
     text(join([v.wt,v.pure]),t+55,40,v.ink,{max:580});});
    y=t+84;}
