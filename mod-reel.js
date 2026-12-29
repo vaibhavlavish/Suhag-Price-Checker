@@ -1,11 +1,11 @@
 /* mod-reel.js - Video Price Box (designs, frame artwork, fonts). Loaded on first open by the POS.
    Keep this file in the SAME folder as the main POS file. */
-window.__mod_reel='2026-12-26l';
+window.__mod_reel='2026-12-29a';
 (()=>{
-const l=document.createElement('link');l.rel='stylesheet';l.href="https://fonts.googleapis.com/css2?family=Marcellus&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Playfair+Display:ital,wght@0,600;1,600&family=Cinzel:wght@600&family=Great+Vibes&family=Poppins:wght@500&family=Cinzel+Decorative:wght@700&family=Bodoni+Moda:wght@600&family=Parisienne&family=Yeseva+One&display=swap";
+const l=document.createElement('link');l.rel='stylesheet';l.href="https://fonts.googleapis.com/css2?family=Marcellus&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Playfair+Display:ital,wght@0,600;1,600&family=Cinzel:wght@600&family=Great+Vibes&family=Poppins:wght@500&family=Cinzel+Decorative:wght@700&family=Bodoni+Moda:wght@600&family=Parisienne&family=Yeseva+One&family=Tangerine:wght@700&family=Abril+Fatface&family=Italiana&family=Dancing+Script:wght@700&family=Limelight&family=Rasa:wght@700&display=swap";
 const c=document.createElement('style');c.textContent="\r\n#ro{font-family:system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:20px;justify-content:center;padding:14px}\r\n#ro .f{width:min(340px,100%);display:flex;flex-direction:column;gap:8px}\r\n#ro input,#ro select,#ro button{font:inherit;font-size:16px;padding:9px;width:100%;box-sizing:border-box}\r\n#ro label{font-size:13px}\r\n#ro input[type=checkbox]{width:18px;height:18px;margin:0 6px 0 0;vertical-align:middle}\r\n#ro button{background:#5a0f22;color:#f6e3ac;border:0;border-radius:6px}\r\n#roStage{width:min(360px,100%);align-self:flex-start;background:repeating-conic-gradient(#999 0 25%,#bbb 0 50%) 0 0/24px 24px}\r\n#roCv{display:block;width:100%;height:auto}\r\n#ro dialog{width:min(340px,92vw);max-height:85vh;overflow:auto;box-sizing:border-box;border:0;border-radius:12px;padding:16px;background:#fff;color:#222}\r\n#ro #roRow{display:flex;gap:8px;align-items:stretch}\r\n#ro #roRow input{flex:1;min-width:0;margin:0}\r\n#ro #roRow button{flex:0 0 56px;margin:0;padding:0;height:auto;display:flex;align-items:center;justify-content:center}\r\n#ro #roPreList{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:8px}\r\n#ro #roPreList>div{position:relative}\r\n#ro #roPreList button{margin:0;padding:4px;background:#777;height:100%}\r\n#ro #roPreList img{display:block;width:100%}\r\n#ro #roPreList .del{position:absolute;top:2px;right:2px;width:28px;height:28px;padding:0;background:#b00020;color:#fff}\r\n#ro #roRow button{align-self:stretch!important;height:auto!important;margin:0!important}\r\n#ro #roRow input{margin:0!important}\r\n#ro #roPreList button{background:#777!important}\r\n#ro #roPreList button.del{background:#b00020!important;width:30px!important;height:30px!important;min-height:0!important;top:6px;right:6px;margin:0!important;padding:0!important;border-radius:50%!important;display:flex!important;align-items:center;justify-content:center;font-size:15px!important;line-height:1!important}\r\n#ro dialog>button{width:100%!important}\r\n#ro .f>label{margin:0!important}\r\n#ro .f>label select{margin:2px 0 0!important}\r\n#ro #roNav{display:flex;gap:8px}\r\n#ro #roNav button{margin:0!important;width:auto!important;flex:1}\r\n#ro #roNav #roPrev,#ro #roNav #roNext{flex:0 0 56px;font-size:26px!important;line-height:1;padding:0!important}\r\n#ro #roPreDlg{padding:0;overflow:hidden}\r\n#ro #roPreDlg[open]{display:flex;flex-direction:column}\r\n#ro #roPreDlg .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px}\r\n#ro #roPreDlg .ft{padding:12px 16px}\r\n#ro #roPreDlg .ft button{width:100%!important;margin:0!important}\r\n#ro #roPreList button:not(.del){height:auto!important}\r\n#ro #roPreList{grid-auto-rows:max-content;flex:1;min-height:0;overflow-y:auto;padding:0 16px;margin:0;align-content:start}\r\n#ro #roPreList>div{min-height:max-content}\r\n#ro #roPreX{width:34px!important;height:34px!important;min-height:0!important;margin:0!important;padding:0!important;border-radius:50%!important;display:flex;align-items:center;justify-content:center;line-height:1}\r\n#ro #roActs{display:flex;gap:8px}\r\n#ro #roActs button{flex:1 1 0;width:0!important;min-width:0;margin:0!important;padding:10px 4px!important;align-self:stretch}\r\n#ro #roRand{background:#c62828!important;color:#fff!important}\r\n#ro dialog::backdrop{background:rgba(0,0,0,.55)}\r\n#ro dialog label{margin-bottom:8px}\r\n#ro label{display:block;text-align:left}\r\n";
 document.head.append(l,c);
-document.getElementById('reel-screen').innerHTML="\r\n<div id=\"ro\">\r\n<div class=\"f\">\r\n<form id=\"roForm\" action=\"javascript:void 0\"><label for=\"roCode\">Scan barcode</label>\r\n<div id=\"roRow\"><input id=\"roCode\" placeholder=\"Scan or type\" enterkeyhint=\"go\" autocomplete=\"off\"><button type=\"button\" id=\"roCam\" aria-label=\"Scan with camera\">📷</button></div></form>\r\n<small id=\"roMsg\"></small>\r\n<div id=\"roNav\"><button type=\"button\" id=\"roPrev\" aria-label=\"Previous preset\">‹</button><button type=\"button\" id=\"roPreBtn\">🎨 Presets</button><button type=\"button\" id=\"roNext\" aria-label=\"Next preset\">›</button></div>\r\n<div id=\"roActs\"><button id=\"roSave\">Save transparent PNG</button><button type=\"button\" id=\"roRand\">🎲 Random look</button></div>\r\n<div id=\"roStage\"><canvas id=\"roCv\" width=\"1080\" height=\"1920\"></canvas></div>\r\n<button type=\"button\" id=\"roDesBtn\" style=\"margin:10px 0\"></button>\r\n<label style=\"display:none\">Design<select id=\"roDesign\"><option value=\"royal\">Royal frame</option><option value=\"jframe\">Jewel frame</option><option value=\"jribbon\">Jewel ribbon</option><option value=\"filigree-frame\">Filigree frame</option><option value=\"filigree-ribbon\">Filigree ribbon</option><option value=\"lotus-frame\">Lotus frame</option><option value=\"lotus-ribbon\">Lotus ribbon</option><option value=\"deco-frame\">Deco frame</option><option value=\"deco-ribbon\">Deco ribbon</option><option value=\"antique-frame\">Antique frame</option><option value=\"antique-ribbon\">Antique ribbon</option><option value=\"enamel-frame\">Enamel frame</option><option value=\"enamel-ribbon\">Enamel ribbon</option><option value=\"stickers\">Royal stack</option><option value=\"crest2\">Temple crest</option><option value=\"arch\">Jharokha arch</option><option value=\"glass\">Soft glass</option><option value=\"deco\">Art deco</option><option value=\"ticket\">Jewel tag</option><option value=\"clear\">No box</option><option value=\"dome\">Temple dome</option><option value=\"scallop\">Scalloped</option><option value=\"ribbon\">Ribbon banner</option><option value=\"capsule\">Capsule</option><option value=\"corner\">Flower corners</option><option value=\"frame\">Gold outline</option><option value=\"hangtag\">Hanging tag</option><option value=\"hexa\">Diamond cut</option><option value=\"band\">Full width band</option><option value=\"crest\">Jewel crest</option><option value=\"editorial\">Boutique left</option><option value=\"bill\">Certificate</option><option value=\"seal\">Royal seal</option><option value=\"right\">Boutique right</option><option value=\"header\">Gold header</option><option value=\"footer\">Price footer</option><option value=\"columns\">Twin columns</option><option value=\"tiles\">Info tiles</option><option value=\"badge\">Offer seal</option><option value=\"spot\">Price spotlight</option><option value=\"oval\">Oval locket</option><option value=\"window\">Palace window</option></select></label>\r\n<label>Font style<select id=\"roFont\"><option value=\"classic\">Classic</option><option value=\"playfair\">Magazine</option><option value=\"cinzel\">Royal capitals</option><option value=\"script\">Wedding script</option><option value=\"modern\">Modern clean</option><option value=\"deco\">Ornate</option><option value=\"bodoni\">Fashion</option><option value=\"paris\">Signature</option><option value=\"yeseva\">Festive</option></select></label>\r\n<label>Colour<select id=\"roTheme\"><option value=\"maroon\">Royal maroon</option><option value=\"emerald\">Emerald</option><option value=\"navy\">Midnight blue</option><option value=\"ivory\">Ivory</option><option value=\"black\">Black and gold</option><option value=\"rose\">Rose</option><option value=\"purple\">Royal purple</option><option value=\"teal\">Peacock teal</option><option value=\"coffee\">Coffee brown</option></select></label>\r\n<button type=\"button\" id=\"roSetBtn\">⚙️ Settings</button>\r\n<label><input type=\"checkbox\" id=\"roWtQuick\"> Show weight</label>\r\n<dialog id=\"roSet\">\r\n<label>Item name<input id=\"roItem\"></label>\r\n<label>Weight (g)<input id=\"roWt\" inputmode=\"decimal\"></label>\r\n<label>Price (₹)<input id=\"roPrice\" inputmode=\"numeric\"></label>\r\n<label>Offer line<input id=\"roOffer\" value=\"Special Discount\"></label>\r\n<label>Date<input id=\"roDate\"></label>\r\n<label>Shop name<input id=\"roShop\" value=\"Suhag Jewellers\"></label>\r\n<label>Town<input id=\"roTown\" value=\"Chikhli\"></label>\r\n<label>Purity line<input id=\"roPure\"></label>\r\n<button type=\"button\" id=\"roStampBtn\" style=\"margin:10px 0\">Edit stamps</button>\r\n<button type=\"button\" onclick=\"roSet.close()\">Done</button>\r\n</dialog>\r\n<dialog id=\"roPreDlg\">\r\n<div class=\"hd\"><span>Tap a preset to use it.</span><button type=\"button\" id=\"roPreX\" aria-label=\"Close\" onclick=\"roPreDlg.close()\">✕</button></div>\r\n<div id=\"roPreList\"></div>\r\n<div class=\"ft\"><small id=\"roPreMsg\"></small><button type=\"button\" id=\"roPreAdd\">Save current look as preset</button></div>\r\n</dialog>\r\n<dialog id=\"roDesDlg\" style=\"width:min(94vw,480px);max-height:85vh;padding:12px\">\r\n<button type=\"button\" onclick=\"roDesDlg.close()\">✕ Close</button>\r\n<div id=\"roDesList\" style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px\"></div>\r\n</dialog>\r\n<dialog id=\"roStampDlg\">\r\n<p style=\"margin:0 0 8px\">Tick the stamps to show. Edit the wording if needed.</p>\r\n<div id=\"roStamps\"></div>\r\n<button type=\"button\" onclick=\"roStampDlg.close()\">Done</button>\r\n</dialog>\r\n</div>\r\n\r\n</div>\r\n";
+document.getElementById('reel-screen').innerHTML="\r\n<div id=\"ro\">\r\n<div class=\"f\">\r\n<form id=\"roForm\" action=\"javascript:void 0\"><label for=\"roCode\">Scan barcode</label>\r\n<div id=\"roRow\"><input id=\"roCode\" placeholder=\"Scan or type\" enterkeyhint=\"go\" autocomplete=\"off\"><button type=\"button\" id=\"roCam\" aria-label=\"Scan with camera\">📷</button></div></form>\r\n<small id=\"roMsg\"></small>\r\n<div id=\"roNav\"><button type=\"button\" id=\"roPrev\" aria-label=\"Previous preset\">‹</button><button type=\"button\" id=\"roPreBtn\">🎨 Presets</button><button type=\"button\" id=\"roNext\" aria-label=\"Next preset\">›</button></div>\r\n<div id=\"roActs\"><button id=\"roSave\">Save transparent PNG</button><button type=\"button\" id=\"roRand\">🎲 Random look</button></div>\r\n<div id=\"roStage\"><canvas id=\"roCv\" width=\"1080\" height=\"1920\"></canvas></div>\r\n<button type=\"button\" id=\"roDesBtn\" style=\"margin:10px 0\"></button>\r\n<label style=\"display:none\">Design<select id=\"roDesign\"><option value=\"t-1\">Text 1: Royal Script</option><option value=\"t-2\">Text 2: Temple Gold</option><option value=\"t-3\">Text 3: Magazine</option><option value=\"t-4\">Text 4: Crown Arc</option><option value=\"t-5\">Text 5: Big Outline</option><option value=\"t-6\">Text 6: Invitation</option><option value=\"t-7\">Text 7: Gujarati</option><option value=\"t-8\">Text 8: Royal Deco</option><option value=\"t-9\">Text 9: Feather Script</option><option value=\"t-10\">Text 10: Grand Fatface</option><option value=\"t-11\">Text 11: Right Elegant</option><option value=\"t-12\">Text 12: Price Hero</option><option value=\"t-13\">Text 13: Laurel</option><option value=\"t-14\">Text 14: Marquee</option><option value=\"t-15\">Text 15: Minimal Air</option><option value=\"t-16\">Text 16: Tilted Love</option><option value=\"t-17\">Text 17: Twin Columns</option><option value=\"t-18\">Text 18: Vintage Swirl</option><option value=\"t-19\">Text 19: Monogram</option><option value=\"t-20\">Text 20: Corner Caption</option><option value=\"t-21\">Text 21: Diamond Stack</option><option value=\"royal\">Royal frame</option><option value=\"jframe\">Jewel frame</option><option value=\"jribbon\">Jewel ribbon</option><option value=\"filigree-frame\">Filigree frame</option><option value=\"filigree-ribbon\">Filigree ribbon</option><option value=\"lotus-frame\">Lotus frame</option><option value=\"lotus-ribbon\">Lotus ribbon</option><option value=\"deco-frame\">Deco frame</option><option value=\"deco-ribbon\">Deco ribbon</option><option value=\"antique-frame\">Antique frame</option><option value=\"antique-ribbon\">Antique ribbon</option><option value=\"enamel-frame\">Enamel frame</option><option value=\"enamel-ribbon\">Enamel ribbon</option><option value=\"stickers\">Royal stack</option><option value=\"crest2\">Temple crest</option><option value=\"arch\">Jharokha arch</option><option value=\"glass\">Soft glass</option><option value=\"deco\">Art deco</option><option value=\"ticket\">Jewel tag</option><option value=\"clear\">No box</option><option value=\"dome\">Temple dome</option><option value=\"scallop\">Scalloped</option><option value=\"ribbon\">Ribbon banner</option><option value=\"capsule\">Capsule</option><option value=\"corner\">Flower corners</option><option value=\"frame\">Gold outline</option><option value=\"hangtag\">Hanging tag</option><option value=\"hexa\">Diamond cut</option><option value=\"band\">Full width band</option><option value=\"crest\">Jewel crest</option><option value=\"editorial\">Boutique left</option><option value=\"bill\">Certificate</option><option value=\"seal\">Royal seal</option><option value=\"right\">Boutique right</option><option value=\"header\">Gold header</option><option value=\"footer\">Price footer</option><option value=\"columns\">Twin columns</option><option value=\"tiles\">Info tiles</option><option value=\"badge\">Offer seal</option><option value=\"spot\">Price spotlight</option><option value=\"oval\">Oval locket</option><option value=\"window\">Palace window</option></select></label>\r\n<label>Font style<select id=\"roFont\"><option value=\"classic\">Classic</option><option value=\"playfair\">Magazine</option><option value=\"cinzel\">Royal capitals</option><option value=\"script\">Wedding script</option><option value=\"modern\">Modern clean</option><option value=\"deco\">Ornate</option><option value=\"bodoni\">Fashion</option><option value=\"paris\">Signature</option><option value=\"yeseva\">Festive</option></select></label>\r\n<label>Colour<select id=\"roTheme\"><option value=\"maroon\">Royal maroon</option><option value=\"emerald\">Emerald</option><option value=\"navy\">Midnight blue</option><option value=\"ivory\">Ivory</option><option value=\"black\">Black and gold</option><option value=\"rose\">Rose</option><option value=\"purple\">Royal purple</option><option value=\"teal\">Peacock teal</option><option value=\"coffee\">Coffee brown</option></select></label>\r\n<button type=\"button\" id=\"roSetBtn\">⚙️ Settings</button>\r\n<label><input type=\"checkbox\" id=\"roWtQuick\"> Show weight</label>\r\n<dialog id=\"roSet\">\r\n<label>Item name<input id=\"roItem\"></label>\r\n<label>Weight (g)<input id=\"roWt\" inputmode=\"decimal\"></label>\r\n<label>Price (₹)<input id=\"roPrice\" inputmode=\"numeric\"></label>\r\n<label>Offer line<input id=\"roOffer\" value=\"Special Discount\"></label>\r\n<label>Date<input id=\"roDate\"></label>\r\n<label>Shop name<input id=\"roShop\" value=\"Suhag Jewellers\"></label>\r\n<label>Town<input id=\"roTown\" value=\"Chikhli\"></label>\r\n<label>Purity line<input id=\"roPure\"></label>\r\n<button type=\"button\" id=\"roStampBtn\" style=\"margin:10px 0\">Edit stamps</button>\r\n<button type=\"button\" onclick=\"roSet.close()\">Done</button>\r\n</dialog>\r\n<dialog id=\"roPreDlg\">\r\n<div class=\"hd\"><span>Tap a preset to use it.</span><button type=\"button\" id=\"roPreX\" aria-label=\"Close\" onclick=\"roPreDlg.close()\">✕</button></div>\r\n<div id=\"roPreList\"></div>\r\n<div class=\"ft\"><small id=\"roPreMsg\"></small><button type=\"button\" id=\"roPreAdd\">Save current look as preset</button></div>\r\n</dialog>\r\n<dialog id=\"roDesDlg\" style=\"width:min(94vw,480px);max-height:85vh;padding:12px\">\r\n<button type=\"button\" onclick=\"roDesDlg.close()\">✕ Close</button>\r\n<div id=\"roDesList\" style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px\"></div>\r\n</dialog>\r\n<dialog id=\"roStampDlg\">\r\n<p style=\"margin:0 0 8px\">Tick the stamps to show. Edit the wording if needed.</p>\r\n<div id=\"roStamps\"></div>\r\n<button type=\"button\" onclick=\"roStampDlg.close()\">Done</button>\r\n</dialog>\r\n</div>\r\n\r\n</div>\r\n";
 })();
 (()=>{
 const $=id=>document.getElementById(id), cv=$('roCv'), g=cv.getContext('2d');
@@ -24,7 +24,8 @@ const FONTS={classic:['Marcellus','Marcellus','Cormorant Garamond'],playfair:['P
 let hits=[], sel=null; // edits are tied to the exact wording, so a new item never shows an old edited price
 const scales={}, moves={}, edits={}, hidden={};
 function text(t,y,size,fill,o={}){
- const fam=FONTS[$('roFont').value][o.head?0:o.serif?2:1];
+ const fam=o.fam||FONTS[$('roFont').value][o.head?0:o.serif?2:1];
+ g.letterSpacing=(o.ls||0)+'px';
  const font=s=>`${o.style||''} ${s}px '${fam}', Georgia, serif`;
  g.font=font(size);
  while(g.measureText(t).width>(o.max||760)&&size>20)g.font=font(--size);
@@ -33,9 +34,13 @@ function text(t,y,size,fill,o={}){
  const was=String(t);t=edits[was]??was;
  y+=dy;
  if(k!==1){size*=k;g.font=font(size);while(g.measureText(t).width>1060&&size>10)g.font=font(--size);}
- g.textAlign=o.align||'center';g.fillStyle=fill;g.fillText(t,x,y);
+ g.textAlign=o.align||'center';g.fillStyle=fill;let sag=0;
+ if(o.arc){const R=o.arc, all=g.measureText(t).width;let at=-all/2;sag=R*(1-Math.cos(all/2/R));g.textAlign='center';
+  for(const ch of t){const w=g.measureText(ch).width, a=(at+w/2)/R;g.save();g.translate(x+R*Math.sin(a),y+R-R*Math.cos(a));g.rotate(a);g.fillText(ch,0,0);g.restore();at+=w;}}
+ else{g.save();g.translate(x,y);g.rotate(o.rot||0);if(o.line){g.strokeStyle=fill;g.lineWidth=5;g.strokeText(t,0,0);}else g.fillText(t,0,0);g.restore();}
  const m=g.measureText(t);
- hits.push({key,was,now:t,x:x-m.actualBoundingBoxLeft,y:y-m.actualBoundingBoxAscent,w:m.actualBoundingBoxLeft+m.actualBoundingBoxRight,h:m.actualBoundingBoxAscent+m.actualBoundingBoxDescent});
+ hits.push({key,was,now:t,x:x-m.actualBoundingBoxLeft,y:y-m.actualBoundingBoxAscent,w:m.actualBoundingBoxLeft+m.actualBoundingBoxRight,h:m.actualBoundingBoxAscent+m.actualBoundingBoxDescent+sag});
+ g.letterSpacing='0px';
 }
 function rule(y,w){g.fillStyle=gold(y-8,16);
  g.fillRect(540-w/2,y-1,w/2-24,2);g.fillRect(564,y-1,w/2-24,2);
@@ -292,6 +297,71 @@ function layout3(d,v){
  gem(540,b-40,20);
 }
 
+// text-only overlays: no box, every detail is its own movable text. Units are a 360 wide frame, drawn x3
+const TF=['Tangerine','Abril Fatface','Italiana','Dancing Script','Limelight','Rasa'];
+document.fonts.addEventListener('loadingdone',()=>draw());
+// [shop font,size, item font,size, price font,size, weight line y]
+const CO='Cormorant Garamond',PF='Playfair Display',BO='Bodoni Moda',PA='Parisienne',CI='Cinzel',CD='Cinzel Decorative',GV='Great Vibes',PO='Poppins',MA='Marcellus';
+const TLOOK={1:[GV,32,CO,21,PF,36,124],2:[CI,19,MA,18,CI,31,128],3:[MA,18,BO,24,BO,35],4:[CI,17,PA,26,CO,40],5:[PO,16,PF,22,PO,40,118],6:[PA,29,CO,21,GV,44,118],
+ 7:['Rasa',24,'Rasa',22,'Rasa',38,115],8:[CD,21,CD,18,CD,30],9:['Tangerine',36,'Tangerine',31,'Italiana',39],10:[MA,15,'Abril Fatface',42,'Abril Fatface',28,118],
+ 11:['Italiana',23,'Italiana',25,PF,34],12:['Yeseva One',24,CO,18,BO,42],13:[CO,22,PA,23,CI,27,110],14:['Limelight',21,'Limelight',17,'Limelight',31],
+ 15:[PO,12,PO,13,'Italiana',40],16:['Dancing Script',23,'Dancing Script',22,'Dancing Script',37],17:[GV,29,CO,19,PF,37],18:['Yeseva One',20,PA,24,'Yeseva One',34],
+ 19:[CI,14,CO,23,CO,32],20:[MA,19,GV,28,PF,34],21:[PA,25,CI,16,BO,35]};
+function ornaments(n){
+ const q=g.createLinearGradient(0,0,0,130);q.addColorStop(0,'#fff3c4');q.addColorStop(.5,'#e8bd55');q.addColorStop(1,'#f7d985');
+ g.fillStyle=g.strokeStyle=q;g.lineWidth=1.8;g.lineCap='round';
+ const P=d=>g.stroke(new Path2D(d)), F=d=>g.fill(new Path2D(d)), R=(x,y,w,h=1.5)=>g.fillRect(x,y,w,h);
+ if(n===1)P('M120 100q30-10 60 0t60 0');
+ if(n===2){P('M80 104h80M200 104h80');F('M180 99l6 5-6 5-6-5z');}
+ if(n===3)R(40,4,3,112);
+ if(n===6){g.setLineDash([1,7]);P('M60 130h240');}
+ if(n===8)P('M60 57h50M250 57h50');
+ if(n===11)R(324,4,2.5,112);
+ if(n===12)P('M70 32h220M70 90h220');
+ if(n===13)[[40,8],[60,0],[80,0],[100,10]].forEach(([y,o])=>[[52+o,-30],[308-o,30]].forEach(([x,a])=>{g.beginPath();g.ellipse(x,y,3,8,a*Math.PI/180,0,7);g.fill();}));
+ if(n===15)R(165,88,30);
+ if(n===16){g.translate(180,60);g.rotate(-.122);g.translate(-180,-60);P('M90 122q90 10 180-14');}
+ if(n===17)R(179,86,1.5,34);
+ if(n===18){P('M80 0c25-22 65 18 100 0s75 22 100 0');P('M80 126c25 22 65-18 100 0s75-22 100 0');}
+ if(n===19)R(112,20,1.5,92);
+ if(n===20)R(20,105,190);
+ if(n===21)P('M166-14h28l8 8-22 22-22-22zM158-6h44');
+}
+function layoutText(n,v){
+ const OY=60, W='#fff8ea', [sf,sz,itf,iz,pf,pz,dy=112]=TLOOK[n]||TLOOK[1];
+ const extra=[v.town,v.date,v.offer].filter(Boolean), end=146+extra.length*24;
+ cv.height=(end+OY+40)*3;
+ g.save();g.setTransform(3,0,0,3,0,OY*3);ornaments(n);g.restore();
+ g.shadowColor='rgba(0,0,0,.6)';g.shadowBlur=10;g.shadowOffsetY=5;
+ const d=(t,y,z,fam,c,x=180,align='center',o={})=>{if(!t)return;
+  if(n===16){const a=-.122, rx=x-180, ry=y-60;x=180+rx*Math.cos(a)-ry*Math.sin(a);y=60+rx*Math.sin(a)+ry*Math.cos(a);o={...o,rot:a};}
+  const Y=(y+OY)*3;text(t,Y,z*3,c==='g'?gold(Y-z*3,z*3):W,{fam,x:x*3,align,style:'700',max:1020,...o});};
+ // weight and purity share a line but move separately
+ const pair=(y,z,fam,x=180,align='center')=>{
+  g.font=`700 ${z*3}px '${fam}', serif`;const a=v.wt?g.measureText(v.wt).width/3:0, b=v.pure?g.measureText(v.pure).width/3:0, gap=a&&b?10:0;
+  let L=align==='left'?x:align==='right'?x-a-b-gap:x-(a+b+gap)/2;
+  d(v.wt,y,z,fam,'w',L,'left');d(v.pure,y,z,fam,'w',L+a+gap,'left');};
+ let shop=v.shop, item=v.item;
+ if(n===2||n===14||n===15)shop=shop.toUpperCase();
+ if(n===7&&/suhag/i.test(shop))shop='સુહાગ જ્વેલર્સ';
+ if(n===14&&item)item='✦ '+item+' ✦';
+ if([1,2,6,7,8,9,11,14,18,21,3,13].includes(n)){
+  const x=n===3?54:n===11?314:180, al=n===3?'left':n===11?'right':'center';
+  d(shop,22,sz,sf,'g',x,al);d(item,50,iz,itf,'w',x,al);d(v.price,91,pz,pf,'g',x,al);
+  pair(dy,n===14?13:n===13?15:17,n===14?PO:n===7?'Rasa':CO,x,al);
+ }else if(n===4){d(shop.toUpperCase(),18,sz,sf,'g',180,'center',{arc:600});d(item,55,iz,itf,'w');d(v.price,92,pz,pf,'g');pair(114,17,CO);}
+ else if(n===5){d(shop,22,sz,sf,'w');d(item,48,iz,itf,'g');d(v.price,95,pz,pf,'g',180,'center',{line:true});pair(118,13,PO);}
+ else if(n===10){d(shop,22,sz,sf,'w');d(item,68,iz,itf,'g');d(v.price,97,pz,pf,'w');pair(118,13,PO);}
+ else if(n===12){d(item,22,iz,itf,'w');d(v.price,76,pz,pf,'g');d(shop,112,sz,sf,'g');pair(132,15,CO);}
+ else if(n===15){d(shop,30,sz,sf,'w',180,'center',{ls:12});d(v.price,76,pz,pf,'g');d(item,112,iz,itf,'w');pair(130,13,PO);}
+ else if(n===16){d(shop,22,sz,sf,'g');d(item,50,iz,itf,'w');d(v.price,91,pz,pf,'g');pair(112,17,CO);}
+ else if(n===17){d(shop,26,sz,sf,'g');d(v.price,72,pz,pf,'g');d(item,100,iz,itf,'w',108);d(v.pure.replace(/\s*Hallmark/i,''),119,15,CO,'g',108);d(v.wt,100,iz,itf,'w',252);d(/hallmark/i.test(v.pure)?'Hallmark':'',119,15,CO,'g',252);}
+ else if(n===19){d(shop.split(/\s+/).map(w=>w[0]||'').join(''),78,54,CD,'g',70);d(item,36,iz,itf,'w',126,'left');d(v.price,75,pz,pf,'g',126,'left');pair(98,14,CO,126,'left');d(shop,117,sz,sf,'g',126,'left');}
+ else if(n===20){d(shop,30,sz,sf,'g',20,'left');d(item,60,iz,itf,'w',20,'left');d(v.price,96,pz,pf,'g',20,'left');pair(123,15,CO,20,'left');}
+ extra.forEach((t,i)=>d(t,152+i*24,15,n===7?'Rasa':CO,t===v.offer?'g':'w'));
+ noShadow();
+}
+
 function draw(){hits=[];render();showSel();}
 const stage=$('roStage'), mark=document.createElement('div'), bar=document.createElement('div');
 stage.style.position='relative';
@@ -389,6 +459,8 @@ function render(){
  if(['editorial','bill','right','header','footer','columns','tiles','badge','spot','oval','window'].includes(design)){
   layout(design,{c1,c2,ink,goldAt,shop:on('roShop'),town:on('roTown'),item:on('roItem'),date:on('roDate'),offer:on('roOffer'),pure:on('roPure'),
    price:price?'₹ '+Math.round(+price).toLocaleString('en-IN')+'/-':'',wt:isNaN(wt)?'':wt.toFixed(3)+' g'});return;}
+ if(design.startsWith('t-')){layoutText(+design.slice(2),{shop:on('roShop'),town:on('roTown'),item:on('roItem'),date:on('roDate'),offer:on('roOffer'),pure:on('roPure'),
+   price:price?'₹ '+Math.round(+price).toLocaleString('en-IN')+'/-':'',wt:isNaN(wt)?'':wt.toFixed(3)+' g'});return;}
  if(design==='stickers'||design==='crest2'){
   layout3(design,{c1,c2,ink,goldAt,shop:on('roShop'),town:on('roTown'),item:on('roItem'),date:on('roDate'),offer:on('roOffer'),pure:on('roPure'),
    price:price?'₹ '+Math.round(+price).toLocaleString('en-IN')+'/-':'',wt:isNaN(wt)?'':wt.toFixed(3)+' g'});return;}
@@ -483,7 +555,7 @@ function presetList(){
  setLook(now);Object.keys(old).forEach(id=>$(id).value=old[id]);draw();
 }
 $('roPreBtn').onclick=async()=>{
- await Promise.all([...new Set(Object.values(FONTS).flat())].map(f=>document.fonts.load(`40px "${f}"`).catch(()=>{})));
+ await Promise.all([...new Set(Object.values(FONTS).flat().concat(TF))].map(f=>document.fonts.load(`40px "${f}"`).catch(()=>{})));
  presetList();$('roPreDlg').showModal();};
 $('roPreAdd').onclick=()=>{const p=LOOK.map(id=>$(id).value);
  if(![...BUILTIN,...mine].some(q=>q.join()===p.join())){mine.push(p);keep();}
@@ -532,7 +604,7 @@ $('roDesBtn').onclick=async()=>{
   return {o,b,pic};});
  list.replaceChildren(...tiles.map(t=>t.b));$('roDesDlg').showModal();
  await nextFrame();
- await Promise.all([...new Set(Object.values(FONTS).flat())].map(f=>document.fonts.load(`40px "${f}"`).catch(()=>{})));
+ await Promise.all([...new Set(Object.values(FONTS).flat().concat(TF))].map(f=>document.fonts.load(`40px "${f}"`).catch(()=>{})));
  await Promise.all(JEWEL.map(p=>p.img.decode().catch(()=>{})));
  for(const t of tiles){
   if(run!==desRun)return;
