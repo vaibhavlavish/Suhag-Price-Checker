@@ -1,5 +1,5 @@
 // Define a name for your cache
-const CACHE_NAME = 'jewelry-calc-cache-v5';
+const CACHE_NAME = 'jewelry-calc-cache-v6';
 // List the files you want to cache — all relative to sw.js's own
 // location (the repo root), matching where these files actually live.
 // Cache.addAll() is all-or-nothing: if even one URL here 404s, NOTHING
